@@ -1,24 +1,14 @@
-# frontend-app-template
+# catalog-viewer
 
-React + TypeScript + Vite の基礎的なフロントエンドアプリケーションの土台です。
+メタデータ定義に基づいて蓄積情報を公開・表示する、再利用可能な情報表示Webアプリケーションです。
 
-## テンプレートとしての使い方
+based on muse_frontend_template v0.5.0
 
-このリポジトリは Template repository として、実アプリの基点に使います。
+## ドキュメント
 
-1. GitHubで **Use this template → Create a new repository** を選び、**Include all branches** にチェックして作成します（`main` と `develop` の両方を引き継ぐため）
-2. コピー後に置き換えるもの: リポジトリ名・`package.json` の `name`、READMEのタイトルと説明、LICENSEの著作権者、`.github/CODEOWNERS`、Issueフォームの例示
-3. コピー元バージョンを実アプリのREADMEに記録します（例: `based on muse_frontend_template v0.3.0`）
-4. 実アプリ側でも、ブランチ保護ルールセット（CIのsecretlintチェックを含む必須チェック）、Actions権限、Dependabot、Dependency graph等のリポジトリ設定を同じ内容で適用します（設定はコピーされません）
-5. ローカルで `git config core.hooksPath .githooks` を1回実行し、pre-pushの秘密情報スキャンを有効化します
-
-### テンプレート更新の伝播方針
-
-GitHubのテンプレート生成は履歴が切り離されるため、テンプレート側の更新は自動では伝播しません。次の運用で伝播させます。
-
-- **依存・セキュリティ更新は実アプリ側で自律的に**: Dependabot設定とセキュリティ設定をテンプレートと揃え、各アプリで直接PRを受けます
-- **基盤の変更は同期PRで**: テンプレートのリリースを契機に、設定・CI・セキュリティ・ドキュメント等の基盤ファイルの差分を実アプリへ同期PRとして取り込みます。アプリ固有コードには触れません
-- 共通UI部品の切り出し（共通パッケージ化）は、実アプリが2つ以上になって重複が実害になった時点で再検討します
+- [要件定義書 v0.5](docs/requirements.md)
+- [アーキテクチャ設計ドラフト](docs/design/architecture.md)
+- [データモデル定義ドラフト](docs/design/data-model.md)
 
 ## セットアップ
 
