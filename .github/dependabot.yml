@@ -1,0 +1,46 @@
+version: 2
+# Version-update PRs target develop, following the
+# main <- develop <- feature/xxx branch flow. Security updates always
+# target the default branch, so the default branch is develop as well.
+updates:
+  # npm dependencies. A 7-day cooldown avoids adopting a compromised
+  # release before it is detected and pulled; Dependabot security
+  # updates are not delayed by the cooldown.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: "deps"
+  # Dev container base image (digest pin in .devcontainer/Dockerfile)
+  - package-ecosystem: docker
+    directory: /.devcontainer
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "deps(docker)"
+  # GitHub Actions (SHA pins in .github/workflows)
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "deps(actions)"

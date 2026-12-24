@@ -1,0 +1,261 @@
+# frontend-app-template
+
+React + TypeScript + Vite の基礎的なフロントエンドアプリケーションの土台です。
+
+## テンプレートとしての使い方
+
+このリポジトリは Template repository として、実アプリの基点に使います。
+
+1. GitHubで **Use this template → Create a new repository** を選び、**Include all branches** にチェックして作成します（`main` と `develop` の両方を引き継ぐため）
+2. コピー後に置き換えるもの: リポジトリ名・`package.json` の `name`、READMEのタイトルと説明、LICENSEの著作権者、`.github/CODEOWNERS`、Issueフォームの例示
+3. コピー元バージョンを実アプリのREADMEに記録します（例: `based on muse_frontend_template v0.3.0`）
+4. 実アプリ側でも、ブランチ保護ルールセット（CIのsecretlintチェックを含む必須チェック）、Actions権限、Dependabot、Dependency graph等のリポジトリ設定を同じ内容で適用します（設定はコピーされません）
+5. ローカルで `git config core.hooksPath .githooks` を1回実行し、pre-pushの秘密情報スキャンを有効化します
+
+### テンプレート更新の伝播方針
+
+GitHubのテンプレート生成は履歴が切り離されるため、テンプレート側の更新は自動では伝播しません。次の運用で伝播させます。
+
+- **依存・セキュリティ更新は実アプリ側で自律的に**: Dependabot設定とセキュリティ設定をテンプレートと揃え、各アプリで直接PRを受けます
+- **基盤の変更は同期PRで**: テンプレートのリリースを契機に、設定・CI・セキュリティ・ドキュメント等の基盤ファイルの差分を実アプリへ同期PRとして取り込みます。アプリ固有コードには触れません
+- 共通UI部品の切り出し（共通パッケージ化）は、実アプリが2つ以上になって重複が実害になった時点で再検討します
+
+## セットアップ
+
+Node.js 26.15.1（`.nvmrc`）と npm 11.10 以上が必要です。セキュリティ修正済みの
+バージョン以外では `engine-strict` によりインストールが失敗します。
+
+```bash
+npm ci --ignore-scripts
+git config core.hooksPath .githooks
+npm run dev
+```
+
+`git config core.hooksPath .githooks` はクローン後に1回だけ必要です。
+これによりpush前にsecretlintが秘密情報をスキャンします（pre-pushフック）。
+secretlintが見つからない場合はpush自体を中止します（fail-closed）。
+フックはpushを実行する側の環境で動くため、開発をコンテナーで行う場合でも、
+pushする側（ホストやWSL）にNode.js（`.nvmrc` のバージョン）が必要です。
+検出値は既定でマスクされます。`--no-maskSecrets` や、検出時でも終了コード0になる
+`--output` は使わないでください。誤検知の場合はルール全体を無効化せず、
+`.secretlintignore` や `allows` に理由付きで個別に許可してください。
+
+`npm install` ではなく `npm ci` を使うことで、ロックファイルどおりの
+バージョンだけが入ります。依存パッケージのインストールスクリプトは
+`.npmrc` で無効化されており、公開から7日未満のバージョンも拒否されます
+（サプライチェーン攻撃対策）。スクリプトが本当に必要なパッケージは、
+内容を確認したうえで `npm rebuild <package> --ignore-scripts=false` を
+個別に実行してください。
+
+## スクリプト
+
+- `npm run dev` — 開発サーバー起動（127.0.0.1:5173 のみ）
+- `npm run build` — 型チェック＋本番ビルド
+- `npm run lint` — Lint（oxlint）
+- `npm run preview` — ビルド結果のプレビュー（127.0.0.1:4173 のみ）
+- `npm test` — テスト実行（Vitest）。開発中は `npm run test:watch`
+- `npm run test:coverage` — カバレッジ付きテスト実行（閾値は当面50%）
+- `npm run secretlint` — 秘密情報スキャン（pre-pushとCIでも実行）
+- `npm run check:i18n` — ロケールカタログのキー欠落チェック（CIではテストでも検証）
+- `npm run test:e2e` — E2Eテスト（Playwright、本番ビルドをプレビュー配信して検証）
+
+テストは Testing Library + user-event でユーザー操作に近い形で書き、`src/test/setup.ts` で jest-dom マッチャーと自動クリーンアップを有効化しています。
+
+E2Eテストは `e2e/` に Playwright で書きます（Chromiumのみ）。対象は本番ビルドのプレビュー配信（127.0.0.1:4173）で、APIはテスト内で `page.route()` によりスタブします。`ignore-scripts` のためブラウザは自動ダウンロードされません。初回のみ次を実行してください。
+
+```bash
+npm run test:e2e:install   # Chromium のダウンロード
+npm run test:e2e
+```
+
+アクセシビリティは `e2e/accessibility.spec.ts` で axe（`@axe-core/playwright`）により WCAG 2.2 AA タグで検査し、serious／critical の違反で失敗します（minor／moderate は棚卸し対象として出力のみ）。画面を追加したら検査対象パスにも追加してください。
+
+開発コンテナー内ではブラウザのOSライブラリが不足する場合があります。その場合はホスト側で実行するか、コンテナーに必要なライブラリを追加してください。CIでは `e2e` ジョブが `--with-deps` 付きでインストールし、失敗時にレポートとトレースをアーティファクトへ保存します。
+
+## ディレクトリ構成
+
+```
+src/
+  components/  再利用可能なUIコンポーネント（ui/ は基本部品）
+  features/    機能単位のスキーマ・APIフック・認証等
+  pages/       画面単位のコンポーネント
+  hooks/       カスタムフック
+  i18n/        国際化（ロケール判定・カタログ locales/<locale>/common.json）
+  lib/         ユーティリティ・APIクライアント等
+  mocks/       MSWモック（テスト用）
+  assets/      画像等の静的アセット
+  styles/      共通スタイル
+  App.tsx      ルートコンポーネント
+  main.tsx     エントリーポイント
+```
+
+## ルーティング
+
+React Router を使います。ルート定義は `src/router.tsx`、共通レイアウト（ヘッダー・フッター・ダークモード切替）は `src/components/layout.tsx`、画面は `src/pages/` に置きます。
+
+ページを足す手順は次のとおりです。
+
+1. `src/pages/` に画面コンポーネントを作る（default export）
+2. `src/router.tsx` に `lazy()` で読み込むルートを追加する（ルート単位でコード分割されます）
+3. 必要なら `src/components/layout.tsx` のナビゲーションに追加する
+
+未知のパスは `src/pages/not-found.tsx`（404）を表示します。ルートツリーは既定ロケール（ja、プレフィックスなし）と `/en` 配下の両方にマウントされます（「国際化（i18n）」参照）。内部リンクは `localizedPath()` で現在のロケールプレフィックスを保持してください。
+
+## データ取得
+
+- サーバー状態は TanStack Query（`src/lib/query-client.ts`、`QueryClientProvider` は `src/App.tsx`）で管理します
+- API呼び出しは `src/lib/api.ts` の `apiFetch(path, schema)` を使い、レスポンスを Zod スキーマで検証します。接続先は環境変数 `VITE_API_BASE_URL`（既定 `/api`）で切り替えます
+- 機能ごとのスキーマとクエリフックは `src/features/<feature>/`（`schema.ts` / `api.ts`）に置きます。サンプルは `src/features/items/`
+- ローディング／エラー／空状態の表示は `src/components/query-state.tsx` の `QueryState` で統一します
+- テストでは MSW（`src/mocks/handlers.ts`、`src/mocks/server.ts`）でAPIをモックします。テストごとの差し替えは `server.use(...)` で行います
+
+## 一覧（検索・絞り込み・並び替え・ページング）
+
+- 一覧の状態（キーワード `q`、並び順 `sort`、ページ `page` / `pageSize`）は URL クエリパラメータと同期します（`src/hooks/use-list-params.ts` の `useListParams`）。表示を共有・リロードでき、条件変更時はページを1に戻します
+- APIは `{ items, total, page, pageSize }` 形式で返し、絞り込み・並び替え・ページングはサーバー側で行う前提です。モック（MSW）も同じ条件に対応しています
+- 機能固有の絞り込み条件は、同じ方式でクエリパラメータに追加します
+- サンプル: `/items`（検索・並び替え・ページング付き一覧）
+
+## フォーム
+
+- フォームは React Hook Form + Zod（`@hookform/resolvers` の `zodResolver`）で検証します。入力スキーマは機能フォルダの `schema.ts` に置き、APIレスポンスのスキーマと分けて定義します
+- ラベル・入力・検証エラーメッセージは `src/components/form-field.tsx` の `FormField` で組み立て、`aria-invalid` / `aria-describedby` を付けます
+- 送信は TanStack Query の mutation（例: `useCreateItem`）で行い、成功時に一覧クエリを無効化します。送信中はボタンを無効化し、失敗時はエラーメッセージを表示します
+- サンプル: `src/features/items/item-form.tsx`
+
+## 参照実装（縦切りサンプル）
+
+一覧 → 詳細 → フォームの一連の流れを `items` サンプルで用意しています。新しい画面はこの手順で追加します。
+
+1. `src/features/<feature>/schema.ts` にレスポンス／入力の Zod スキーマを定義する
+2. `src/features/<feature>/api.ts` にクエリ／mutationフックを書く
+3. `src/pages/<feature>/` にページコンポーネントを作り、`QueryState` でローディング／エラー／空状態を表示する
+4. `src/router.tsx` に lazy ルートを追加し、必要なら `src/components/layout.tsx` のナビゲーションに追加する
+5. `src/mocks/handlers.ts` にモックAPIを追加し、テストを書く
+
+サンプル画面: `/items`（一覧）、`/items/:id`（詳細）、`/items/new`（作成フォーム）
+
+## 認証
+
+- 認証状態は `src/features/auth/auth.tsx` の `AuthProvider` / `useAuth` で持ち、保護したいルートは `RequireAuth` で囲みます（サンプル: `/items/new`）。未認証時は `/login` へリダイレクトし、ログイン後に元の画面へ戻ります
+- 現状はモック実装で、本番ビルドではモックのサインインは無効化されます（置き換え忘れ防止）。実際の方式（OIDC、セッションCookie等）はアプリごとに決め、`signIn` / `signOut` と初期ユーザー取得を実プロバイダーに置き換えます。インターフェースは維持してください
+- クライアント側のガードは表示制御にすぎません。認可は必ずAPI側で強制してください
+
+## グラフ表示
+
+- 棒グラフは依存なしの自前SVG部品 `src/components/bar-chart.tsx`（`BarChart`）を使います。テンプレート段階ではバンドル・保守コストを避け、アクセシビリティを自前で担保する判断です
+- 同じデータを表形式（視覚的には非表示）でも描画し、スクリーンリーダーで正確な値が読めます
+- インタラクティブなグラフや複数系列が必要になった時点で、グラフライブラリ（Recharts等）の導入を再検討します
+- サンプル: ホーム画面の「Chart pattern」カード
+
+## 共通基盤
+
+- **ErrorBoundary**: `src/components/error-boundary.tsx`。描画時例外のフォールバック表示。エラートラッキング導入時はここで送信します
+- **環境変数**: `src/lib/env.ts` で Zod 検証します。`.env.example` を `.env.local` にコピーして使います。`VITE_` 変数は公開されるため秘密情報を入れないでください
+- **トースト**: `src/components/toast.tsx` の `useToast().toast(message)` で通知します。高度な挙動が必要になったらライブラリ（sonner等）へ置き換えます
+- **フォーマット**: 日付・数値・通貨・相対時刻は `src/lib/format.ts` に集約します。ロケール引数（既定 `ja`、ja→ja-JP / en→en-US）を取り、Intlフォーマッタはロケールごとにキャッシュします
+- **テーブル**: 基本部品は `src/components/ui/table.tsx`。ソート・選択等のロジックはアプリ側で追加します
+
+## 国際化（i18n）
+
+react-i18next / i18next で日本語（既定）と英語に対応しています。ドキュメントは日本語です。
+
+- **URLロケール**: jaはプレフィックスなし（`/items`）、enは `/en` プレフィックス（`/en/items`）。URLがロケールの正本で、ヘッダーの言語切替は同じページのままプレフィックスを切り替えます。保存された言語設定（localStorage）はルート `/` でのみリダイレクトに使われ、ディープリンクのロケールは書き換えません
+- **カタログ**: UI文言は `src/i18n/locales/{ja,en}/common.json` に集約し、コンポーネントでは `useTranslation()` の `t()` で参照します。カタログはロケールごとに動的importで遅延読み込みされるため、初期バンドルには表示中のロケール分だけが含まれます。Zodの検証メッセージはカタログキーを保持し、フォーム側で翻訳します
+- **html lang/dir**: `index.html` の初期値は `lang="ja"` で、表示中ロケールに合わせて `<html lang>` と `dir` を同期します（現行ロケールはいずれもLTR。RTL言語の追加時はレイアウトの実証が別途必要です）
+- **欠落チェック**: `npm run check:i18n`（`scripts/check-i18n.mjs`）がカタログ間のキー差分で失敗します。同じ検証を `src/i18n/catalogs.test.ts` でも行うため、既存CIのテストジョブでも欠落が検出されます。複数形サフィックス（`_one` / `_other` 等）は言語ごとに必要な形が違うため正規化して比較します
+- **対象範囲**: 翻訳対象はUI文言のみです。ユーザーデータ（アイテムのタイトル等）やAPIレスポンスの文言は翻訳しません。翻訳サービス連携も含みません
+- **SEO/SSR**: hreflang・SSR・プリレンダリングは現時点では対象外で、必要になった時点で別途検討します
+
+ロケールを追加する手順は次のとおりです。
+
+1. `src/i18n/locales/<locale>/common.json` を既存カタログと同じキーで作成する
+2. `src/i18n/locale.ts` の `Locale` 型・`SUPPORTED_LOCALES`・プレフィックス判定（`localeFromPathname` / `stripLocalePrefix`）にロケールを追加する
+3. `src/i18n/i18n.ts` のカタログローダーと `supportedLngs`、`src/components/layout.tsx` の言語名ラベル、`src/lib/format.ts` のIntlロケール・既定通貨、`scripts/check-i18n.mjs` の対象ロケールに追加する
+4. `src/router.tsx` に `/<locale>` 配下のルートツリーを追加し、`npm run check:i18n` とテストでキー欠落がないことを確認する
+
+## サンプルの削除
+
+参照実装サンプルを消す場合は `src/pages/items/`、`src/features/items/`、`src/mocks/handlers.ts` の items ハンドラ、`src/router.tsx` とナビゲーションの items 項目、関連テストを削除してください。未使用ファイル（`src/App.css`、`src/assets/react.svg`、`src/assets/vite.svg`、`public/icons.svg`）もあわせて削除できます。
+
+## デザイン
+
+Tailwind CSS v4（`@tailwindcss/vite`）＋ shadcn/ui 型の構成です。
+
+- デザイントークンは `src/index.css` のCSS変数（OKLCH）で定義し、`@theme inline` でTailwindに接続します。テーマ変更はここだけを直します
+- 基本UI部品は依存ライブラリではなく `src/components/ui/` にソースとして所有します（Button / Input / Card / Label / Table）。部品を増やすときは shadcn/ui の部品を取り込むか、同じ形式で追加します。設定は `components.json`
+- ダークモードは `html` 要素への `.dark` クラス付与で切り替えます。選択は `localStorage` に保存し、未保存時はOS設定（`prefers-color-scheme`）に追随します
+- アイコンは lucide-react、importエイリアスは `@/`（`src/`）です
+- クラス名の結合は `@/lib/utils` の `cn()` を使います
+
+## 開発コンテナー
+
+VS Code の Dev Containers 拡張で「Reopen in Container」を選ぶと、`.devcontainer/` の定義でコンテナーが起動します。
+
+- ベースイメージは Node.js 26.15.1 をダイジェスト固定し、ビルド時に Debian のセキュリティ更新を適用します
+- マウントされるのはこの作業ディレクトリのみです。DockerソケットやSSH鍵、クラウド認証情報はマウントしないでください（コンテナー内のコードから読めてしまいます）
+- コンテナー内は非rootユーザー（node）で、Linux capability は全て削除され、権限昇格も禁止されています
+- 依存関係は `npm ci --ignore-scripts` でロックファイルどおりにインストールされます
+- 開発サーバーのポート5173が転送されます
+
+## セキュリティ
+
+### 開発・プレビューサーバー
+
+`vite.config.ts` で次を有効化しています。
+
+- 127.0.0.1 のみにバインド（`--host` や `host: true` で公開しないこと。公開された開発サーバーはファイル読み取り・RCEの攻撃対象になってきました）
+- `allowedHosts` による Host ヘッダー制限（DNSリバインディング対策）、CORS無効
+- `server.fs.strict` と `.env`・鍵・`.git` 等の配信拒否リスト
+- CSP、`X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`、フレーム埋め込み禁止などのヘッダー
+- 本番ビルドではソースマップを出力しません
+
+外部APIやフォント等を追加する場合は、CSPにオリジンを明示的に追加してください。`*` は使わないでください。
+
+開発サーバー公開の禁止と、外部リポジトリを開く前のエージェント／IDE設定の確認については、[SECURITY.md](SECURITY.md) の「開発環境の注意」を参照してください。
+
+### 本番配信時の必須ヘッダー
+
+静的ホスティング側で、少なくとも次を付与してください（プレビューサーバーの
+CSPがそのまま使えます）。ヘッダーを設定できないホスティングでは、
+CDNやリバースプロキシを前段に置いてください。
+
+```
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+```
+
+HSTSは本番のHTTPS配信でのみ付与してください。`VITE_` プレフィックスの
+環境変数はクライアントに埋め込まれて公開されるため、秘密情報を入れないでください。
+
+### 依存関係とCI
+
+- Dependabot が npm・Docker（開発コンテナー）・GitHub Actions を毎週確認します。通常更新には7日（Dockerは3日）のクールダウンがあり、セキュリティ更新は遅延しません
+- CI（`.github/workflows/ci.yml`）で `npm audit --audit-level=high`、Lint、テスト、ビルドを実行し、PRでは依存関係レビューを行います。週次実行で、変更がなくても新規脆弱性を検出します
+- CodeQL（`.github/workflows/codeql.yml`）で静的解析を行います
+- Security Scan（`.github/workflows/security-scan.yml`）で、OSV-Scanner による依存パッケージの第二診断と、Trivy による開発コンテナーイメージの脆弱性スキャンを週次実行し、結果を Security タブへ SARIF で上げます。通知と月次棚卸しの手順は [SECURITY.md](SECURITY.md) の「脆弱性診断の定期確認」を参照してください
+- GitHub Actions はコミットSHAで固定し、トークン権限は最小化しています。キャッシュは使っていません
+
+### リポジトリ設定（手動確認）
+
+コードでは設定できないため、GitHub側で次を有効化してください。
+
+- Settings → Code security: Dependabot alerts / security updates、Secret scanning と Push protection、Private vulnerability reporting
+- Settings → Actions → General: Workflow permissions は Read and write permissions にする（read-only にすると、CodeQL の `security-events: write` と依存関係レビューの `pull-requests: write` が許可されず、ワークフローが起動失敗します。各ワークフロー側で `permissions` を明示して最小権限に絞っています）
+- Settings → Rules → Rulesets: `main` と `develop` にブランチ保護（PR必須、必須ステータスチェック `build` / `analyze` / `dependency-review` / `e2e`、force push禁止、削除禁止）
+
+## ブランチ運用
+
+`main` ← `develop` ← `feature/xxx` の流れで開発します。`main` と
+`develop` への直接プッシュは禁止し、変更はPR経由で取り込みます。
+詳細は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
+
+## ライセンス
+
+[MIT License](LICENSE) です。create-vite テンプレート由来のファイル、
+依存関係、React/Vite の名称・ロゴに関する注意書きも LICENSE に記載しています。

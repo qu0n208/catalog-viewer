@@ -1,0 +1,57 @@
+name: Agent Config Warning
+
+# Warn (never fail) when a PR changes files that legitimately exist
+# but can carry agent / IDE instructions or auto-execution:
+# AGENTS.md, .github/workflows/, .devcontainer/, agent config paths,
+# and the agent-config allowlist itself. Forbidden-path existence is
+# already failed by the required build check
+# (scripts/check-agent-config.mjs via tests); this job only prompts
+# a human review of changes. Shell only: the repository Actions
+# policy allows GitHub-created actions only.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-config-warning-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-config-warning:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Warn on agent / IDE config related changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          echo "Changed files:"
+          echo "$changed"
+          warned=0
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              AGENTS.md|.github/workflows/*|.devcontainer/*|.claude/*|.gemini/*|.cursor/*|.continue/*|.aider*|.vscode/*|.githooks/*|scripts/agent-config-allowlist.json|scripts/check-agent-config.mjs)
+                echo "::warning file=$file::Agent/IDE-config related change: verify hooks, auto-execution, and external sending before merging (see SECURITY.md)."
+                echo "- \`$file\`" >> "$GITHUB_STEP_SUMMARY"
+                warned=1
+                ;;
+            esac
+          done <<EOF
+          $changed
+          EOF
+          if [ "$warned" -eq 1 ]; then
+            echo "Agent/IDE-config related changes detected; review the warnings above." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No agent/IDE-config related changes." >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,0 +1,101 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "tryAgain": "Try again",
+    "somethingWentWrong": "Something went wrong."
+  },
+  "layout": {
+    "navLabel": "Main",
+    "home": "Home",
+    "about": "About",
+    "items": "Items",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "toggleDarkMode": "Toggle dark mode",
+    "language": "Language",
+    "footer": "Built with React + TypeScript + Vite."
+  },
+  "home": {
+    "title": "Get started",
+    "editHint": "Edit <file>src/pages/home.tsx</file> and save to test <hmr>HMR</hmr>",
+    "designTitle": "Design foundation",
+    "designDescription": "Tailwind CSS v4 + shadcn/ui-style components owned in this repository.",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "count": "Count is {{count}}",
+    "chartTitle": "Chart pattern",
+    "chartDescription": "Dependency-free SVG chart with a data table for screen readers.",
+    "chartItemsByCategory": "Items by category",
+    "categoryA": "Category A",
+    "categoryB": "Category B",
+    "categoryC": "Category C",
+    "tableTitle": "Table pattern",
+    "tableDescription": "Basic table parts with shared number formatting.",
+    "tableCategory": "Category",
+    "tableItems": "Items"
+  },
+  "chart": {
+    "label": "Label",
+    "value": "Value"
+  },
+  "about": {
+    "title": "About",
+    "body": "This page is a sample route. Add a page by creating a component under <pages>src/pages/</pages> and registering it in <router>src/router.tsx</router>."
+  },
+  "login": {
+    "title": "Sign in",
+    "description": "Mock sign-in for the template. Replace with the real provider.",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "demoUser": "Demo user",
+    "submit": "Sign in"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist.",
+    "backHome": "Back to home"
+  },
+  "items": {
+    "title": "Items",
+    "newItem": "New item",
+    "search": "Search",
+    "keywordPlaceholder": "Keyword",
+    "sort": "Sort",
+    "sortNewest": "Newest first",
+    "sortOldest": "Oldest first",
+    "sortTitleAsc": "Title A–Z",
+    "sortTitleDesc": "Title Z–A",
+    "empty": "No items match.",
+    "total_one": "{{count}} item",
+    "total_other": "{{count}} items",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} / {{total}}",
+    "backToItems": "← Back to items",
+    "created": "Created: {{date}}",
+    "newTitle": "New item",
+    "createTitle": "Create item"
+  },
+  "itemForm": {
+    "title": "Title",
+    "description": "Description",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Item saved.",
+    "saveFailed": "Failed to save. Please try again."
+  },
+  "validation": {
+    "titleRequired": "Title is required.",
+    "titleTooLong": "Title must be at most 100 characters.",
+    "descriptionTooLong": "Description must be at most 500 characters."
+  },
+  "queryState": {
+    "emptyDefault": "No data yet.",
+    "notFound": "Not found.",
+    "signInRequired": "Sign-in required.",
+    "forbidden": "You do not have access to this data.",
+    "loadFailed": "Failed to load data."
+  }
+}

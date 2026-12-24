@@ -1,0 +1,13 @@
+#!/bin/sh
+# Fail-closed secret scan before push.
+# If secretlint is unavailable, block the push instead of skipping the scan.
+# Detected values stay masked (secretlint default); never add
+# --no-maskSecrets or --output here (--output exits 0 even on detection).
+set -eu
+
+if [ ! -x "node_modules/.bin/secretlint" ]; then
+  echo "pre-push: secretlint not found. Run 'npm ci --ignore-scripts' first. Push aborted." >&2
+  exit 1
+fi
+
+exec node_modules/.bin/secretlint "**/*"

@@ -1,0 +1,40 @@
+name: バグ報告
+description: 動作がおかしい・壊れているものを報告する
+title: "[Bug]: "
+labels: ["type: bug", "status: needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        脆弱性に関する報告は、公開Issueではなく SECURITY.md の手順に従ってください。
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 再現手順
+      description: 問題を再現する手順を書いてください
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待する動作
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 実際の動作
+      description: エラーメッセージがあればそのまま貼ってください（秘密情報は除く）
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 環境
+      description: Nodeバージョン、OS、ブラウザなど
+      placeholder: "Node 26.15.1 / macOS / Chrome"
+    validations:
+      required: false

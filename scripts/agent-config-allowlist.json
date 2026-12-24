@@ -1,0 +1,13 @@
+{
+    "allowed": [
+        {
+            "path": ".vscode/extensions.json",
+            "reason": "Recommended extensions only; no tasks, launch, or auto-execution settings."
+        },
+        {
+            "path": ".githooks/pre-push",
+            "reason": "Existing fail-closed secretlint pre-push hook."
+        }
+    ],
+    "comment": "Exact paths exempt from scripts/check-agent-config.mjs. Adding an entry is the reviewed exception procedure: include the reason and check hooks / auto-execution / external sending in the PR (see SECURITY.md)."
+}
