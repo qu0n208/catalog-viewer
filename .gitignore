@@ -1,0 +1,45 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Secrets and credentials: never commit these.
+# (.npmrc in this repo is committed on purpose and must never
+# contain a token; put registry tokens in ~/.npmrc instead.)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+.aws/
+.ssh/
+
+# Tooling output
+coverage
+.vite
+test-results/
+playwright-report/
+playwright/.cache/

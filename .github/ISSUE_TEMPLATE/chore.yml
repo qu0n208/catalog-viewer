@@ -1,0 +1,27 @@
+name: 作業タスク
+description: 保守・整備などの作業を起票する
+title: "[Chore]: "
+labels: ["type: chore", "status: needs-triage"]
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 目的
+      description: なぜこの作業が必要かを書いてください
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: 作業内容
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      description: 何をもって完了とするかを書いてください
+    validations:
+      required: true

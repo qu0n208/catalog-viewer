@@ -1,0 +1,129 @@
+name: Security Scan
+
+# Weekly vulnerability scans that complement Dependabot / npm audit
+# (GitHub Advisory Database) with a second source (OSV) and a scan of
+# the dev container image itself. Failures surface as a red run here
+# and as SARIF alerts in the Security tab; see SECURITY.md
+# "脆弱性診断の定期確認" for the notification / triage procedure.
+#
+# No third-party actions are used: this repository's Actions
+# permissions allow only GitHub-created actions, which also blocks
+# third-party reusable workflows. Scanner binaries are downloaded
+# from their official GitHub releases and verified against SHA256
+# checksums pinned below (taken from each release's official
+# checksums file). When bumping a version, update the checksum from
+# the same release's checksums file in the same commit, and prefer
+# versions published at least 7 days earlier.
+on:
+  schedule:
+    - cron: "47 3 * * 1" # Mondays 03:47 UTC, after the weekly CI audit
+  workflow_dispatch:
+
+# Least-privilege token; jobs raise it only where required.
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Second vulnerability source: OSV database, independent of the
+  # GitHub Advisory Database used by Dependabot and npm audit.
+  osv-scanner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      OSV_SCANNER_VERSION: v2.7.1
+      # From osv-scanner_SHA256SUMS in the v2.7.1 release
+      # (osv-scanner_linux_amd64).
+      OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download osv-scanner (checksum-verified)
+        run: |
+          curl -fsSL --retry 3 -o /tmp/osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+          /tmp/osv-scanner --version
+      - name: OSV scan (SARIF)
+        id: osv
+        run: |
+          set +e
+          /tmp/osv-scanner scan source -r \
+            --format sarif --output-file osv-results.sarif ./
+          echo "exit-code=$?" >> "$GITHUB_OUTPUT"
+      - name: Upload SARIF
+        if: always() && hashFiles('osv-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: osv-results.sarif
+          category: osv-scanner
+      # osv-scanner exits 1 when vulnerabilities are found; any
+      # non-zero exit (findings or scan error) fails the job, but
+      # only after the SARIF upload above has run.
+      - name: Fail on vulnerabilities or scan error
+        if: steps.osv.outputs.exit-code != '0'
+        run: |
+          echo "osv-scanner exited with code ${{ steps.osv.outputs.exit-code }}"
+          exit 1
+
+  # Scan the dev container image (Debian packages included), which
+  # Dependabot's digest updates alone do not inspect.
+  trivy-devcontainer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      TRIVY_VERSION: 0.77.0
+      # From trivy_0.77.0_checksums.txt in the v0.77.0 release
+      # (trivy_0.77.0_Linux-64bit.tar.gz). Trivy release tags were
+      # tampered with in the March 2026 supply-chain incident, so
+      # the pinned checksum (not the tag) is what we trust.
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build dev container image
+        run: docker build -t devcontainer-scan:local .devcontainer
+      - name: Download trivy (checksum-verified)
+        run: |
+          curl -fsSL --retry 3 -o /tmp/trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
+          /tmp/trivy --version
+      - name: Trivy scan (SARIF)
+        id: trivy
+        run: |
+          set +e
+          # Only fail on HIGH/CRITICAL vulnerabilities with a fix
+          # available; unfixed findings stay visible in the Security
+          # tab without turning every weekly run permanently red.
+          /tmp/trivy image \
+            --format sarif --output trivy-results.sarif \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            devcontainer-scan:local
+          echo "exit-code=$?" >> "$GITHUB_OUTPUT"
+      - name: Upload SARIF
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-devcontainer
+      - name: Fail on vulnerabilities or scan error
+        if: steps.trivy.outputs.exit-code != '0'
+        run: |
+          echo "trivy exited with code ${{ steps.trivy.outputs.exit-code }}"
+          exit 1

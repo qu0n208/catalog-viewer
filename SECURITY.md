@@ -1,0 +1,146 @@
+# Security Policy（セキュリティポリシー）
+
+> English summary: Only the latest release is supported; older versions
+> receive no backports, and fixes ship in the next release. Please report
+> vulnerabilities privately via GitHub Private Vulnerability Reporting
+> (Security tab → Report a vulnerability), never in a public issue. This
+> policy covers this template repository itself; projects generated from
+> it need their own policy and settings, and fixes here do not propagate
+> to them automatically.
+
+本書は日本語を正とします。
+
+## 対象範囲
+
+本ポリシーは、このテンプレートリポジトリ本体を対象とします。
+
+テンプレートから生成したプロジェクトは別リポジトリであり、本ポリシーの
+対象外です。生成先では、各自のセキュリティポリシーを定め、必須チェック、
+Dependabot、Private Vulnerability Reporting などのリポジトリ設定を
+適用してください（[README の「リポジトリ設定（手動確認）」](README.md)
+を参照）。テンプレート側の修正は生成先へ自動的には伝播しません。
+
+## サポート対象バージョン
+
+- サポート対象は**最新リリースのみ**です。
+- 旧バージョンへのバックポートは行いません。セキュリティ修正は
+  次のリリースで提供します。
+- `develop` ブランチは開発版であり、サポート・保証の対象外です。
+
+## 脆弱性の報告方法
+
+脆弱性は公開 Issue に書かず、GitHub の Private Vulnerability
+Reporting で報告してください（Security タブ → Report a vulnerability）。
+
+報告には、可能な範囲で次の情報を含めてください。
+
+- 再現手順（対象バージョン・環境を含む）
+- 影響範囲（何が起きるか、どの条件で起きるか）
+- 既知の回避策があればその内容
+
+受領後は数日以内を目安に受領連絡を行い、対応方針（修正リリースの
+見通し等）をお知らせします。修正が公開されるまでは、詳細の公開を
+控えていただくようお願いします。
+
+## 秘密情報の混入を発見した場合
+
+API キー等の秘密情報がこのリポジトリに混入しているのを見つけた場合も、
+公開せず Private Vulnerability Reporting で報告してください。報告や
+公開の場に検出値そのものを書かないでください。対応では、値の失効・
+ローテーションを最優先します。
+
+## セキュリティ対策の概要
+
+このリポジトリでは、次の対策を組み合わせています。詳細は
+[README](README.md) を参照してください。
+
+- 秘密情報スキャン（secretlint）をローカル pre-push と CI 必須チェックの
+  二段構えで実行し、スキャナ不在・異常時も止める fail-closed 運用。
+  検出値はマスクされ、報告に出しません。
+- CodeQL と依存関係レビュー（dependency-review）を PR の必須チェック化。
+- E2E（Playwrightスモーク＋axeアクセシビリティ検査、`e2e` ジョブ）を
+  PR の必須チェック化し、失敗時はマージを止めます。
+- Dependabot による npm・Docker・GitHub Actions の更新確認。
+- OSV-Scanner（OSV データベース）と Trivy（開発コンテナーイメージ）に
+  よる週次脆弱性スキャン（下記「脆弱性診断の定期確認」）。
+- 新規依存は公開後7日ルール（クールダウン）と `ignore-scripts` で
+  サプライチェーンリスクを抑えます。
+- GitHub Actions はコミット SHA で固定し、トークン権限を最小化。
+- 開発コンテナーはワークスペースのみをマウントする least privilege 構成。
+
+生成先プロジェクトでも、依存関係・開発コンテナーのベースイメージ・
+GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダー一覧を
+適用してください。
+
+## 開発環境の注意
+
+開発サーバーと AI エージェント／IDE 設定は、コード本体と同等の
+攻撃面として扱ってください。
+
+- 開発・プレビューサーバーをネットワークに公開しないでください。
+  既定はループバック（`127.0.0.1`）限定です。`--host`、
+  `host: true`、`0.0.0.0` バインドで公開された開発サーバーは、
+  ファイル読み取りやリモートコード実行の攻撃対象になってきました。
+  実機確認等で一時的に公開が必要な場合は、信頼できるネットワーク
+  内に限定し、作業後は必ず戻してください。
+- 外部リポジトリを AI エージェントや IDE で開く前に、
+  エージェント／IDE 設定を確認してください。`.claude/`、`.gemini/`、
+  `.cursor/`、`.vscode/` 配下のフック・自動実行設定、
+  `.github/setup.js` のようなセットアップスクリプト、
+  `AGENTS.md` 等の指示ファイルに、外部送信や秘匿を指示する
+  不審な内容が含まれている事例（AI エージェント設定汚染）が
+  報告されています。身に覚えのない設定ファイルが追加された
+  変更は、通常のコード変更と同じ粒度でレビューしてください。
+- テンプレートから生成したプロジェクトでも、上記をそのまま
+  適用してください。生成先でエージェント／IDE 設定を追加する
+  場合は、フックや自動実行の有無を PR で明示してください。
+- 不審なエージェント／IDE 設定パス（`.claude/`、`.gemini/`、
+  `.cursor/`、`.continue/`、`.aider*`、`.github/` 配下の
+  ローダースクリプト、`.vscode/tasks.json` 等の自動実行設定、
+  既存 `pre-push` 以外の `.githooks/`）の存在は、
+  `scripts/check-agent-config.mjs` が検知し、CI 必須チェック
+  `build`（テスト経由）と `npm run check:agent-config` で
+  失敗します。正当な設定を追加する例外手順は、対象ファイルと
+  同じ PR で `scripts/agent-config-allowlist.json` に対象パスと
+  理由を追加し、PR 概要でフック・自動実行・外部送信の有無を
+  明示することです。許可リストの差分自体がレビュー対象に
+  なります。また、`AGENTS.md`、`.github/workflows/`、
+  `.devcontainer/` 等の正当に存在するファイルの変更は、
+  PR 差分への警告（`::warning`）でレビュー確認を促します
+  （ワークフロー反映後）。
+
+## 脆弱性診断の定期確認
+
+診断は自動で回し、人が確認するのは「失敗に気づいて対応する」部分です。
+
+| 診断 | 頻度 | 対象 | 失敗時の見え方 |
+|---|---|---|---|
+| Dependabot | 週次（月曜）＋セキュリティ更新は随時 | npm・Docker・GitHub Actions | 更新PR／Securityタブのアラート |
+| CI（`npm audit --audit-level=high` 含む） | PR・push・週次（月曜 03:17 UTC） | 依存パッケージ | 必須チェック `build` の失敗 |
+| OSV-Scanner（`.github/workflows/security-scan.yml`） | 週次（月曜 03:47 UTC） | `package-lock.json`（OSVデータベース） | ワークフロー失敗＋SecurityタブのSARIFアラート |
+| Trivy（同上） | 週次（月曜 03:47 UTC） | 開発コンテナーイメージ（Debianパッケージ含む） | ワークフロー失敗＋SecurityタブのSARIFアラート |
+| CodeQL | PR・push・週次 | ソースコード | 必須チェック `analyze` の失敗 |
+
+OSV-Scanner は Dependabot／`npm audit`（GitHub Advisory Database）と
+独立した第二の診断源です。Trivy は HIGH／CRITICAL かつ修正版がある
+脆弱性で失敗し、修正版がないものは Security タブに表示のみ残ります。
+
+### 気づく仕組み（通知）
+
+- GitHub の通知設定で、このリポジトリの Actions 失敗と Dependabot
+  アラートを購読してください（Watch → Custom → Actions / Security alerts）。
+- 週次ワークフロー（CI・Security Scan・CodeQL）の直近実行結果と
+  Dependabot アラートの未対応件数を、週1回まとめて確認します。
+  異常（失敗・新規アラート）がある場合のみ対応を起票し、正常時は
+  報告しません。
+
+### 月次棚卸し
+
+月1回、次を確認します。
+
+- `npm audit`（moderate 以下を含む全件）の結果と、対応しないものの理由
+- Dependabot／OSV／Trivy アラートの滞留（未対応のまま残っているもの）
+- 固定した GitHub Actions・ベースイメージの更新PRが滞留していないか
+
+対応しない脆弱性は、理由（到達可能性がない等）と再確認時期を記録して
+からアラートを閉じます。理由なくアラートを消さないでください。

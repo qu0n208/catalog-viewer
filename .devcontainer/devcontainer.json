@@ -1,0 +1,47 @@
+{
+  "name": "frontend-app-template",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "workspaceFolder": "/workspaces/frontend-app-template",
+  // Only the workspace directory is mounted from the host. Do not add
+  // mounts for the Docker socket, SSH keys/agent, or cloud credentials:
+  // anything mounted here is reachable by code running in the container.
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/frontend-app-template,type=bind,consistency=cached",
+  "remoteUser": "node",
+  "containerUser": "node",
+  "init": true,
+  // Least privilege: drop all Linux capabilities and block privilege
+  // escalation via setuid binaries. Development tooling here needs
+  // neither. Add back a specific capability only if a tool requires it.
+  "runArgs": [
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges:true",
+    "--pids-limit=512"
+  ],
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {
+      "label": "Vite dev server",
+      "protocol": "http",
+      "onAutoForward": "notify"
+    }
+  },
+  // Lockfile-only install, no lifecycle scripts (see .npmrc).
+  // No "|| npm install" fallback: a lockfile mismatch must fail loudly
+  // instead of silently resolving fresh versions.
+  "postCreateCommand": "npm ci --ignore-scripts",
+  "shutdownAction": "stopContainer",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "oxc.oxc-vscode",
+        "esbenp.prettier-vscode"
+      ],
+      "settings": {
+        "security.workspace.trust.enabled": true,
+        "extensions.autoCheckUpdates": true
+      }
+    }
+  }
+}
