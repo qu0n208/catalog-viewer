@@ -2,7 +2,7 @@
 
 メタデータ定義に基づいて蓄積情報を公開・表示する、再利用可能な情報表示Webアプリケーションです。
 
-based on muse_frontend_template v0.5.0
+based on muse_frontend_template v0.6.0
 
 ## ドキュメント
 
@@ -58,7 +58,7 @@ npm run test:e2e:install   # Chromium のダウンロード
 npm run test:e2e
 ```
 
-アクセシビリティは `e2e/accessibility.spec.ts` で axe（`@axe-core/playwright`）により WCAG 2.2 AA タグで検査し、serious／critical の違反で失敗します（minor／moderate は棚卸し対象として出力のみ）。画面を追加したら検査対象パスにも追加してください。
+アクセシビリティは `e2e/accessibility.spec.ts` で axe（`@axe-core/playwright`）により WCAG 2.2 AA タグで検査します。各対象パスでは主要コンテンツ（見出し等）の描画を待ってから axe を実行し、serious／critical の違反で失敗します。minor／moderate の違反は失敗させず、棚卸し対象として `[a11y] <path> <impact> <ruleId>: <help>（対象N件）` 形式でテストログへ出力し、JSON添付とアノテーションにも残します。検査対象は `/`・`/about`・`/items`・`/items/item-1`（詳細）・`/login`・404・英語ロケール代表の `/en`・`/en/items` です。`/items/new` は要認証で未ログインでは到達できず（遷移先の `/login` が対象）、`/en` 配下の残りは同一コンポーネント共有のため代表画面で足りる判断で対象外にしています。画面を追加したら検査対象パスにも追加してください（対象外にする場合は理由を明記してください）。
 
 開発コンテナー内ではブラウザのOSライブラリが不足する場合があります。その場合はホスト側で実行するか、コンテナーに必要なライブラリを追加してください。CIでは `e2e` ジョブが `--with-deps` 付きでインストールし、失敗時にレポートとトレースをアーティファクトへ保存します。
 

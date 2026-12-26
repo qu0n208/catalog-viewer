@@ -36,7 +36,8 @@
 - [ ] エラーレスポンスやログに、パスワード・トークン・個人情報・
   内部スタックトレース等の機密情報が漏洩していないか。
 - [ ] エージェント／IDE 設定（`.claude/`、`.gemini/`、`.cursor/`、
-  `.vscode/`、`AGENTS.md`、`.github/` 配下のスクリプト）の変更では、
+  `.codex/`、`.windsurf/`、`CLAUDE.md`、`.mcp.json`、`.vscode/`、
+  `AGENTS.md`、`.github/` 配下のスクリプト・指示ファイル）の変更では、
   フック・自動実行・外部送信の有無を必ず確認したか。身に覚えのない
   設定ファイルの追加は、意図が説明できるまでマージしない。
   `scripts/agent-config-allowlist.json` への追加がある場合は、

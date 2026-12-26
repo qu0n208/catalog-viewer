@@ -21,7 +21,9 @@ const catalogLoaders: Record<Locale, CatalogLoader> = {
  * - Only the latest setLocale request may change the language, so a
  *   slow catalog load cannot overwrite a newer switch and desync the
  *   display language from the URL locale. Applies are serialized so
- *   an in-flight changeLanguage cannot finish after a newer one.
+ *   an in-flight changeLanguage cannot finish after a newer one, but
+ *   a superseded request leaves the queue without waiting for its
+ *   catalog load, so a slow or hung load cannot block a newer switch.
  * - A failed catalog load is evicted from the cache, so switching
  *   again retries instead of reusing the rejected promise forever
  *   (e.g. a chunk 404 right after a deploy).
@@ -36,6 +38,7 @@ export function createLocaleSwitcher(
   const loading = new Map<Locale, Promise<void>>()
   let latestRequest = 0
   let applyQueue: Promise<void> = Promise.resolve()
+  let supersedePending: (() => void) | null = null
 
   function ensureLocaleLoaded(locale: Locale): Promise<void> {
     if (instance.hasResourceBundle(locale, 'common')) return Promise.resolve()
@@ -55,9 +58,15 @@ export function createLocaleSwitcher(
   /** Load the locale's catalog (if needed) and make it active. */
   function setLocale(locale: Locale): Promise<void> {
     const request = ++latestRequest
+    // Release the previous request from the queue if it is still
+    // waiting on its catalog load; only the latest request waits.
+    supersedePending?.()
+    const superseded = new Promise<void>((resolve) => {
+      supersedePending = resolve
+    })
     const loaded = ensureLocaleLoaded(locale)
     const applied = applyQueue.then(async () => {
-      await loaded
+      await Promise.race([loaded, superseded])
       if (request !== latestRequest) return
       if (instance.language !== locale) {
         await instance.changeLanguage(locale)
