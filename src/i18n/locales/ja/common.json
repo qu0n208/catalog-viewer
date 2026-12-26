@@ -186,7 +186,14 @@
     "deleted": "削除しました。",
     "publishInvalid": "必須項目など、定義と合わない値があるため公開できません。",
     "actionFailed": "操作に失敗しました。もう一度お試しください。",
-    "deleteConfirm": "このレコードを削除しますか。"
+    "deleteConfirm": "このレコードを削除しますか。",
+    "newChild": "子レコードを追加",
+    "backToParent": "← 親レコードへ戻る",
+    "deleteParentConfirm": "このレコードを削除しますか。子レコードもあわせて論理削除されます。",
+    "types": {
+      "parent": "親",
+      "child": "子"
+    }
   },
   "viewer": {
     "empty": "公開されているレコードがありません。",

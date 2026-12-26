@@ -10,11 +10,13 @@ export interface RecordValidationIssue {
     | 'too_long'
     | 'invalid_choice'
     | 'required'
+    | 'invalid_parent'
+    | 'unknown_record_type'
   message: string
 }
 
 /**
- * Validates record values against the latest parent field definitions.
+ * Validates record values against the latest field definitions for its record type.
  * Unknown fields are rejected so stored data always stays within the
  * definition; the caller should prompt a reload because the definition
  * may have changed after the form was rendered. Required fields are

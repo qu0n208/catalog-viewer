@@ -25,6 +25,8 @@ const recordValuesSchema = z.record(z.string(), recordValueSchema)
 const recordSchema = z
   .object({
     id: z.string(),
+    recordType: z.enum(['parent', 'child']),
+    parentId: z.string().nullable(),
     status: z.enum(['draft', 'published', 'unpublished', 'deleted']),
     values: recordValuesSchema,
     createdBy: z.string(),
@@ -34,7 +36,11 @@ const recordSchema = z
   .openapi('Record')
 
 const saveRecordRequestSchema = z
-  .object({ values: recordValuesSchema })
+  .object({
+    values: recordValuesSchema,
+    recordType: z.enum(['parent', 'child']).optional(),
+    parentId: z.string().nullable().optional(),
+  })
   .openapi('SaveRecordRequest')
 
 const errorSchema = z
@@ -55,6 +61,8 @@ const errorSchema = z
 const publicRecordSchema = z
   .object({
     id: z.string(),
+    recordType: z.enum(['parent', 'child']),
+    parentId: z.string().nullable(),
     values: recordValuesSchema,
     updatedAt: z.string(),
   })
@@ -67,7 +75,10 @@ const publicSiteSchema = {
     searchInflow: z.boolean(),
   }),
   parentLabel: z.string(),
+  childLabel: z.string().nullable(),
   fields: z.array(fieldDefinitionSchema),
+  parentFields: z.array(fieldDefinitionSchema),
+  childFields: z.array(fieldDefinitionSchema),
   display: z.object({
     list: z.object({
       format: z.enum(['card', 'table', 'map', 'miniGraph', 'numericBar', 'tree']),
@@ -85,7 +96,12 @@ const publicListSchema = z
   .openapi('PublicRecordList')
 
 const publicDetailSchema = z
-  .object({ ...publicSiteSchema, record: publicRecordSchema })
+  .object({
+    ...publicSiteSchema,
+    record: publicRecordSchema,
+    children: z.array(publicRecordSchema),
+    parent: publicRecordSchema.nullable(),
+  })
   .openapi('PublicRecordDetail')
 
 const unauthorized = {
@@ -124,6 +140,8 @@ const listRecordsRoute = createRoute({
   request: {
     query: z.object({
       status: z.enum(['draft', 'published', 'unpublished', 'deleted']).optional(),
+      recordType: z.enum(['parent', 'child']).optional(),
+      parentId: z.string().optional(),
     }),
   },
   responses: {
@@ -208,8 +226,8 @@ export function registerRecordRoutes(
   auth: AuthConfig,
 ): void {
   app.openapi(createRecordRoute, async (c) => {
-    const { values } = c.req.valid('json')
-    const result = await createRecord(deps, resolveActor(auth, c.req.raw.headers), values)
+    const input = c.req.valid('json')
+    const result = await createRecord(deps, resolveActor(auth, c.req.raw.headers), input)
     if (result.kind === 'forbidden') return c.json({ message: 'Authentication is required' }, 401)
     if (result.kind === 'invalid') return c.json({ message: 'Values do not match the current definition. Reload and retry.', issues: result.issues }, 400)
     if (result.kind !== 'ok') throw new Error('unreachable')
@@ -217,8 +235,8 @@ export function registerRecordRoutes(
   })
 
   app.openapi(listRecordsRoute, async (c) => {
-    const { status } = c.req.valid('query')
-    const result = await listRecords(deps, resolveActor(auth, c.req.raw.headers), status)
+    const filter = c.req.valid('query')
+    const result = await listRecords(deps, resolveActor(auth, c.req.raw.headers), filter)
     if (result.kind !== 'ok') {
       return c.json({ message: 'Authentication is required' }, 401)
     }

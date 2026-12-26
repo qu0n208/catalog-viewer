@@ -83,7 +83,10 @@ export function PublicListView({ data, locale }: { data: PublicList; locale: Loc
 
 export function PublicDetailView({ data, locale }: { data: PublicDetail; locale: Locale }) {
   const { t } = useTranslation()
-  const fields = displayFields(data.fields, data.display.detail.fields)
+  const isChild = data.record.recordType === 'child'
+  const fields = isChild
+    ? data.fields
+    : displayFields(data.fields, data.display.detail.fields)
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -94,6 +97,35 @@ export function PublicDetailView({ data, locale }: { data: PublicDetail; locale:
       </Link>
       <h1 className="text-2xl font-semibold">{headingValue(data.fields, data.record)}</h1>
       <FieldRows fields={fields} record={data.record} locale={locale} />
+      {data.parent && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">{data.parentLabel}: </span>
+          <Link
+            className="underline-offset-4 hover:underline"
+            to={localizedPath(`/records/${data.parent.id}`, locale)}
+          >
+            {headingValue(data.parentFields, data.parent)}
+          </Link>
+        </p>
+      )}
+      {data.children.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">{data.childLabel}</h2>
+          <ul className="flex flex-col divide-y">
+            {data.children.map((child) => (
+              <li key={child.id} className="flex flex-col gap-1 py-3">
+                <Link
+                  className="font-medium underline-offset-4 hover:underline"
+                  to={localizedPath(`/records/${child.id}`, locale)}
+                >
+                  {headingValue(data.childFields, child)}
+                </Link>
+                <FieldRows fields={data.childFields} record={child} locale={locale} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

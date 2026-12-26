@@ -530,6 +530,17 @@
           "id": {
             "type": "string"
           },
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "child"
+            ]
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -576,6 +587,8 @@
         },
         "required": [
           "id",
+          "recordType",
+          "parentId",
           "status",
           "values",
           "createdBy",
@@ -643,6 +656,17 @@
                 }
               ]
             }
+          },
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "child"
+            ]
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -674,7 +698,253 @@
           "parentLabel": {
             "type": "string"
           },
+          "childLabel": {
+            "type": "string",
+            "nullable": true
+          },
           "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "choice",
+                    "datetime",
+                    "tags"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "visibleToViewer": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "default": 0
+                },
+                "defaultValue": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "nullable": true
+                    }
+                  ]
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "decimalPlaces": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ]
+                  },
+                  "maxItems": 200
+                },
+                "displayFormat": {
+                  "type": "string",
+                  "enum": [
+                    "datetime",
+                    "date"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type"
+              ]
+            }
+          },
+          "parentFields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "choice",
+                    "datetime",
+                    "tags"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "visibleToViewer": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "default": 0
+                },
+                "defaultValue": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "nullable": true
+                    }
+                  ]
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "decimalPlaces": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ]
+                  },
+                  "maxItems": 200
+                },
+                "displayFormat": {
+                  "type": "string",
+                  "enum": [
+                    "datetime",
+                    "date"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type"
+              ]
+            }
+          },
+          "childFields": {
             "type": "array",
             "items": {
               "type": "object",
@@ -875,7 +1145,10 @@
         "required": [
           "site",
           "parentLabel",
+          "childLabel",
           "fields",
+          "parentFields",
+          "childFields",
           "display",
           "records"
         ]
@@ -885,6 +1158,17 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "child"
+            ]
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true
           },
           "values": {
             "type": "object",
@@ -917,6 +1201,8 @@
         },
         "required": [
           "id",
+          "recordType",
+          "parentId",
           "values",
           "updatedAt"
         ]
@@ -946,7 +1232,253 @@
           "parentLabel": {
             "type": "string"
           },
+          "childLabel": {
+            "type": "string",
+            "nullable": true
+          },
           "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "choice",
+                    "datetime",
+                    "tags"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "visibleToViewer": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "default": 0
+                },
+                "defaultValue": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "nullable": true
+                    }
+                  ]
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "decimalPlaces": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ]
+                  },
+                  "maxItems": 200
+                },
+                "displayFormat": {
+                  "type": "string",
+                  "enum": [
+                    "datetime",
+                    "date"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type"
+              ]
+            }
+          },
+          "parentFields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "choice",
+                    "datetime",
+                    "tags"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "visibleToViewer": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "default": 0
+                },
+                "defaultValue": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "nullable": true
+                    }
+                  ]
+                },
+                "maxLength": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "decimalPlaces": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ]
+                  },
+                  "maxItems": 200
+                },
+                "displayFormat": {
+                  "type": "string",
+                  "enum": [
+                    "datetime",
+                    "date"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "type"
+              ]
+            }
+          },
+          "childFields": {
             "type": "array",
             "items": {
               "type": "object",
@@ -1139,14 +1671,35 @@
           },
           "record": {
             "$ref": "#/components/schemas/PublicRecord"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRecord"
+            }
+          },
+          "parent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicRecord"
+              },
+              {
+                "nullable": true
+              }
+            ]
           }
         },
         "required": [
           "site",
           "parentLabel",
+          "childLabel",
           "fields",
+          "parentFields",
+          "childFields",
           "display",
-          "record"
+          "record",
+          "children",
+          "parent"
         ]
       }
     },
@@ -1298,6 +1851,26 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "parent",
+                "child"
+              ]
+            },
+            "required": false,
+            "name": "recordType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "parentId",
             "in": "query"
           }
         ],

@@ -5,6 +5,8 @@ import { recordValueSchema } from '@/features/records/schema'
 
 export const publicRecordSchema = z.object({
   id: z.string(),
+  recordType: z.enum(['parent', 'child']),
+  parentId: z.string().nullable(),
   values: z.record(z.string(), recordValueSchema),
   updatedAt: z.string(),
 })
@@ -17,7 +19,10 @@ const publicSiteShape = {
     searchInflow: z.boolean(),
   }),
   parentLabel: z.string(),
+  childLabel: z.string().nullable(),
   fields: z.array(fieldDefinitionSchema),
+  parentFields: z.array(fieldDefinitionSchema),
+  childFields: z.array(fieldDefinitionSchema),
   display: z.object({
     list: z.object({
       format: z.enum(['card', 'table', 'map', 'miniGraph', 'numericBar', 'tree']),
@@ -39,6 +44,8 @@ export type PublicList = z.infer<typeof publicListSchema>
 export const publicDetailSchema = z.object({
   ...publicSiteShape,
   record: publicRecordSchema,
+  children: z.array(publicRecordSchema),
+  parent: publicRecordSchema.nullable(),
 })
 export type PublicDetail = z.infer<typeof publicDetailSchema>
 

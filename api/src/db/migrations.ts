@@ -52,6 +52,20 @@ const migrations: Migration[] = [
       CREATE INDEX records_status_updated_at_idx ON records (status, updated_at DESC)
     `,
   },
+  {
+    id: '0003_record_parent_child',
+    sql: `
+      ALTER TABLE records
+        ADD COLUMN record_type text NOT NULL DEFAULT 'parent'
+          CHECK (record_type IN ('parent', 'child')),
+        ADD COLUMN parent_id text REFERENCES records (id),
+        ADD CONSTRAINT records_parent_child_shape CHECK (
+          (record_type = 'parent' AND parent_id IS NULL)
+          OR (record_type = 'child' AND parent_id IS NOT NULL)
+        );
+      CREATE INDEX records_parent_id_status_idx ON records (parent_id, status)
+    `,
+  },
 ]
 
 async function acquireMigrationLock(
