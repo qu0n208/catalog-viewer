@@ -25,6 +25,7 @@ AIエージェント・人間共通の作業指針、ガードレール、完了
 | i18nカタログ欠落チェック | `npm run check:i18n` |
 | エージェント／IDE設定パス検査 | `npm run check:agent-config` |
 | E2Eテスト | `npm run test:e2e`（Playwright。初回は `npm run test:e2e:install`） |
+| 実DB E2E | `npm run test:e2e:real`（要 `DATABASE_URL`、テスト用DB） |
 | 開発サーバー | `npm run dev` |
 | APIコンパイル | `npm run build:api` |
 | OpenAPI正本の再生成 | `npm run generate:openapi` |

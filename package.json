@@ -24,7 +24,8 @@
     "build:api": "tsc -b tsconfig.api.json",
     "generate:openapi": "npm run build:api && node scripts/generate-openapi.mjs",
     "start:api": "node dist-api/server.js",
-    "build:ssr": "vite build --ssr src/entry-server.tsx --outDir dist-ssr"
+    "build:ssr": "vite build --ssr src/entry-server.tsx --outDir dist-ssr",
+    "test:e2e:real": "E2E_REAL_DB=1 playwright test --config playwright.real.config.ts"
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.4",

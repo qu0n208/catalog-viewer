@@ -10,6 +10,7 @@ based on muse_frontend_template v0.6.0
 - [アーキテクチャ設計](docs/design/architecture.md)
 - [データモデル定義](docs/design/data-model.md)
 - [API](api/README.md)（層規約・環境変数・OpenAPI正本の生成）
+- [参照構成スモーク確認手順](docs/reference-smoke.md)
 
 要件・設計文書の正本は本リポジトリ側です。ローカル側に複製がある場合は
 本リポジトリの内容を正とし、二重管理しません。
@@ -21,6 +22,20 @@ APIはTypeScript + Hono、閲覧側SSR・管理画面SPA、API契約は
 アーキテクチャ設計を参照してください。
 
 ## セットアップ
+
+まず、どちらの作業をするかで必要な環境が違います。
+
+| 作業 | 実行場所 | 必要なもの |
+|---|---|---|
+| フロントエンド開発・テスト | 開発コンテナー内、またはホスト／WSL | Node.js 26.15.1（`.nvmrc`）と npm 11.10 以上 |
+| API・DB・ストレージを含む参照構成の起動 | **ホスト／WSL側のターミナル** | Docker Desktop（WSL2連携有効）等のDocker Compose |
+| `git push` | ホスト／WSL側のターミナル | Node.js（pre-pushのsecretlint実行用） |
+
+開発コンテナー内には、意図的に `docker` も `curl` も入れていません
+（ワークスペースのみをマウントする最小権限の設計です）。
+そのため `docker compose` やヘルスチェックの `curl` は、
+開発コンテナーのターミナルではなく、ホスト／WSL側で実行してください。
+コンテナー内で `docker: command not found` になるのは故障ではありません。
 
 Node.js 26.15.1（`.nvmrc`）と npm 11.10 以上が必要です。セキュリティ修正済みの
 バージョン以外では `engine-strict` によりインストールが失敗します。
@@ -39,6 +54,11 @@ pushする側（ホストやWSL）にNode.js（`.nvmrc` のバージョン）が
 検出値は既定でマスクされます。`--no-maskSecrets` や、検出時でも終了コード0になる
 `--output` は使わないでください。誤検知の場合はルール全体を無効化せず、
 `.secretlintignore` や `allows` に理由付きで個別に許可してください。
+なお、CI用のダミーであっても、パスワードを含むPostgreSQL接続文字列を
+ファイルに直書きするとsecretlintが検知してpushを止めます。
+接続文字列は直書きせず、
+ユーザー・パスワード・DB名を個別の環境変数に分けて実行時に組み立ててください
+（`.github/workflows/ci.yml` の実DBテストがその形です）。
 
 `npm install` ではなく `npm ci` を使うことで、ロックファイルどおりの
 バージョンだけが入ります。依存パッケージのインストールスクリプトは
@@ -58,6 +78,7 @@ pushする側（ホストやWSL）にNode.js（`.nvmrc` のバージョン）が
 - `npm run secretlint` — 秘密情報スキャン（pre-pushとCIでも実行）
 - `npm run check:i18n` — ロケールカタログのキー欠落チェック（CIではテストでも検証）
 - `npm run test:e2e` — E2Eテスト（Playwright、本番ビルドをプレビュー配信して検証）
+- `npm run test:e2e:real` — serve-web＋実API＋実PostgreSQLのE2E（要 `DATABASE_URL`、DB名に test を含むテスト用DBのみ。CIではPRごとに実行）
 - `npm run build:api` — API（`api/`）を `dist-api/` へコンパイル
 - `npm run generate:openapi` — OpenAPI正本（`docs/api/openapi.json`）を再生成
 - `npm run start:api` — コンパイル済みAPIを起動
@@ -77,18 +98,78 @@ npm run test:e2e
 
 ## ローカル参照構成（Docker Compose）
 
-フロント／API／PostgreSQL／S3互換ストレージをまとめて起動できます。
-`.env.example` を `.env` にコピーしてプレースホルダーを実値に置き換え、
-次を実行してください。`.env` はコミットしません。
+フロント（web）／API（api）／PostgreSQL（db）／S3互換ストレージ（storage）を
+まとめて起動できます。PostgreSQLやストレージをローカルへ別途インストールする
+必要はありません。`compose.yaml` が公式イメージを引いてコンテナーとして
+起動します。必要なのはDocker Composeだけです。
 
-```bash
-docker compose up --build
-curl http://127.0.0.1:3000/health
-```
+### 実行場所
+
+開発コンテナーの中ではなく、**ホスト／WSL側のターミナル**で、
+リポジトリのルートから実行してください。開発コンテナー内には
+`docker` も `curl` もありません。WSLで `docker: command not found` に
+なる場合は、Docker DesktopのWSL integrationがそのディストリビューションで
+有効か確認してください。
+
+### 手順
+
+1. `.env` を用意します。`.env` はコミットしません。
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   `.env` で次を設定してください。未設定のまま起動すると
+   `required variable POSTGRES_PASSWORD ... set POSTGRES_PASSWORD in .env`
+   のようなエラーで、コンテナー起動前に止まります。
+
+   | 変数 | 設定内容 |
+   |---|---|
+   | `POSTGRES_PASSWORD` | 必須。dbコンテナーの初期パスワード。ローカル確認用に任意の文字列でよい |
+   | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | 必須。ローカル確認用に任意の文字列でよい |
+   | `DEV_ADMIN_ENABLED` | 管理画面で定義保存・レコード作成を試す場合は `true`。本番・公開環境では必ず `false` |
+
+2. 起動します。初回はイメージ取得とビルドに時間がかかります。
+   ログに `api listening` と `web listening` が出て、db・storage・apiが
+   Healthyになれば起動完了です（このターミナルはログ表示のままにします）。
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. 別ターミナル（ホスト／WSL側）でヘルスチェックを確認します。
+   次のように `status` と各チェックが `ok` になれば成功です。
+
+   ```bash
+   curl http://127.0.0.1:3000/health
+   # {"status":"ok","checks":{"database":"ok","storage":"ok"}}
+   ```
+
+   `Failed to connect` の場合は、まだ起動途中か、2のターミナルで
+   エラーが出ていないかを確認してください。
+
+4. ブラウザで動作を確認します。
+
+   - `http://127.0.0.1:5173/admin/definition` で親タイプに必須の
+     文字列項目を1つ作って定義を保存する
+   - `http://127.0.0.1:5173/admin/records` でレコードを作成して公開する
+   - `http://127.0.0.1:5173/` に公開レコードが表示され、詳細へ遷移できる
+
+   詳細な確認項目と記録欄は
+   [参照構成スモーク確認手順](docs/reference-smoke.md) を参照してください。
+
+5. 終了します（2のターミナルで Ctrl+C の後、または別ターミナルで実行）。
+
+   ```bash
+   docker compose down
+   ```
+
+   DB・ストレージのデータも消す場合だけ `docker compose down -v` を
+   使ってください。ボリュームごと削除され、保存した定義・レコードは戻りません。
 
 フロントは `http://127.0.0.1:5173`、APIは `http://127.0.0.1:3000`、
 S3互換ストレージは `http://127.0.0.1:8333` で待ち受けます。
-公開ポートはいずれもループバックのみです。詳細は
+公開ポートはいずれもループバックのみです。環境変数の詳細は
 [API](api/README.md) を参照してください。
 
 ## ディレクトリ構成
@@ -217,6 +298,9 @@ VS Code の Dev Containers 拡張で「Reopen in Container」を選ぶと、`.de
 - コンテナー内は非rootユーザー（node）で、Linux capability は全て削除され、権限昇格も禁止されています
 - 依存関係は `npm ci --ignore-scripts` でロックファイルどおりにインストールされます
 - 開発サーバーのポート5173が転送されます
+- コンテナー内に `docker` と `curl` はありません。Docker Compose参照構成の
+  起動とヘルスチェック、`git push` はホスト／WSL側で行ってください
+  （「セットアップ」「ローカル参照構成」参照）
 
 ## セキュリティ
 
