@@ -25,6 +25,9 @@ AIエージェント・人間共通の作業指針、ガードレール、完了
 | エージェント／IDE設定パス検査 | `npm run check:agent-config` |
 | E2Eテスト | `npm run test:e2e`（Playwright。初回は `npm run test:e2e:install`） |
 | 開発サーバー | `npm run dev` |
+| APIコンパイル | `npm run build:api` |
+| OpenAPI正本の再生成 | `npm run generate:openapi` |
+| API起動 | `npm run start:api` |
 
 Formatter（Prettier）の設定ファイルはあるが、現時点で強制実行する
 スクリプトやCIチェックはない。導入する場合は別Issueで検討する。

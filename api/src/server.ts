@@ -1,0 +1,52 @@
+import { createServer } from 'node:http'
+import { createApp } from './app.js'
+import { parseEnv } from './config.js'
+import { createDatabase } from './db/client.js'
+import { checkStorageEndpoint } from './services/health.js'
+
+const config = parseEnv(process.env)
+const database = createDatabase(config.DATABASE_URL)
+const app = createApp({
+  checkDatabase: () => database.check(),
+  checkStorage: () => checkStorageEndpoint(config.S3_ENDPOINT),
+})
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = `http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`
+    const headers = new Headers()
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)
+    }
+    const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+    const body = hasBody
+      ? await new Promise<Buffer>((resolve, reject) => {
+          const chunks: Buffer[] = []
+          req.on('data', (chunk: Buffer) => chunks.push(chunk))
+          req.on('end', () => resolve(Buffer.concat(chunks)))
+          req.on('error', reject)
+        })
+      : undefined
+    const response = await app.fetch(
+      new Request(url, { method: req.method, headers, body: body?.length ? body : undefined }),
+    )
+    res.writeHead(response.status, Object.fromEntries(response.headers))
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.writeHead(500, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ error: 'internal server error' }))
+  }
+})
+
+server.listen(config.API_PORT, config.API_HOST, () => {
+  console.log(`api listening on ${config.API_HOST}:${config.API_PORT}`)
+})
+
+async function shutdown(): Promise<void> {
+  server.close()
+  await database.close()
+  process.exit(0)
+}
+
+process.on('SIGTERM', () => void shutdown())
+process.on('SIGINT', () => void shutdown())

@@ -9,6 +9,7 @@ based on muse_frontend_template v0.6.0
 - [要件定義書](docs/requirements.md)
 - [アーキテクチャ設計](docs/design/architecture.md)
 - [データモデル定義](docs/design/data-model.md)
+- [API](api/README.md)（層規約・環境変数・OpenAPI正本の生成）
 
 要件・設計文書の正本は本リポジトリ側です。ローカル側に複製がある場合は
 本リポジトリの内容を正とし、二重管理しません。
@@ -57,6 +58,9 @@ pushする側（ホストやWSL）にNode.js（`.nvmrc` のバージョン）が
 - `npm run secretlint` — 秘密情報スキャン（pre-pushとCIでも実行）
 - `npm run check:i18n` — ロケールカタログのキー欠落チェック（CIではテストでも検証）
 - `npm run test:e2e` — E2Eテスト（Playwright、本番ビルドをプレビュー配信して検証）
+- `npm run build:api` — API（`api/`）を `dist-api/` へコンパイル
+- `npm run generate:openapi` — OpenAPI正本（`docs/api/openapi.json`）を再生成
+- `npm run start:api` — コンパイル済みAPIを起動
 
 テストは Testing Library + user-event でユーザー操作に近い形で書き、`src/test/setup.ts` で jest-dom マッチャーと自動クリーンアップを有効化しています。
 
@@ -71,9 +75,26 @@ npm run test:e2e
 
 開発コンテナー内ではブラウザのOSライブラリが不足する場合があります。その場合はホスト側で実行するか、コンテナーに必要なライブラリを追加してください。CIでは `e2e` ジョブが `--with-deps` 付きでインストールし、失敗時にレポートとトレースをアーティファクトへ保存します。
 
+## ローカル参照構成（Docker Compose）
+
+フロント／API／PostgreSQL／S3互換ストレージをまとめて起動できます。
+`.env.example` を `.env` にコピーしてプレースホルダーを実値に置き換え、
+次を実行してください。`.env` はコミットしません。
+
+```bash
+docker compose up --build
+curl http://127.0.0.1:3000/health
+```
+
+フロントは `http://127.0.0.1:5173`、APIは `http://127.0.0.1:3000`、
+S3互換ストレージは `http://127.0.0.1:8333` で待ち受けます。
+公開ポートはいずれもループバックのみです。詳細は
+[API](api/README.md) を参照してください。
+
 ## ディレクトリ構成
 
 ```
+api/          API（routes／services／DBアクセスの層規約は api/README.md）
 src/
   components/  再利用可能なUIコンポーネント（ui/ は基本部品）
   features/    機能単位のスキーマ・APIフック・認証等

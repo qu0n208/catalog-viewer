@@ -11,13 +11,13 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'api/src/**/*.test.ts'],
     setupFiles: ['./src/test/setup.ts'],
     testTimeout: 15000,
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx'],
+      include: ['src/**/*.{ts,tsx}', 'api/src/**/*.ts'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx', 'api/src/**/*.test.ts', 'api/src/server.ts', 'api/src/types/**'],
       // Loose initial thresholds; raise as the template grows.
       thresholds: {
         lines: 50,
