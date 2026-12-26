@@ -74,5 +74,5 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(port, host, () => {
-  console.log(`web listening on ${host}:${port}`)
+  console.log('web listening')
 })

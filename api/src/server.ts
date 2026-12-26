@@ -39,7 +39,7 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(config.API_PORT, config.API_HOST, () => {
-  console.log(`api listening on ${config.API_HOST}:${config.API_PORT}`)
+  console.log('api listening')
 })
 
 async function shutdown(): Promise<void> {
