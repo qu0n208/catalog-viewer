@@ -6,7 +6,18 @@ import { checkStorageEndpoint } from './services/health.js'
 
 const config = parseEnv(process.env)
 const database = createDatabase(config.DATABASE_URL)
-await database.migrate()
+try {
+  await database.migrate()
+} catch (error) {
+  // A failed migration was rolled back; stop this instance instead of
+  // serving against a schema it does not expect. Other instances and
+  // existing data are unaffected.
+  console.error(
+    error instanceof Error ? error.message : 'database migration failed',
+  )
+  await database.close().catch(() => undefined)
+  process.exit(1)
+}
 const app = createApp({
   checkDatabase: () => database.check(),
   checkStorage: () => checkStorageEndpoint(config.S3_ENDPOINT),

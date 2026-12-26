@@ -1,9 +1,25 @@
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 
-interface Migration {
+export interface Migration {
   id: string
   sql: string
 }
+
+export interface RunMigrationsOptions {
+  /** Overrides the built-in migration list. Used by integration tests. */
+  migrations?: Migration[]
+  /** How long to wait for the migration advisory lock before failing. */
+  lockTimeoutMs?: number
+}
+
+/**
+ * Advisory lock key serializing migration runs across API instances.
+ * Two int32 keys keep this lock in its own namespace.
+ */
+export const MIGRATION_LOCK_KEYS = [727_001, 28] as const
+
+const DEFAULT_LOCK_TIMEOUT_MS = 60_000
+const LOCK_POLL_INTERVAL_MS = 100
 
 /**
  * Applied migrations are recorded in `schema_migrations` and never
@@ -38,26 +54,92 @@ const migrations: Migration[] = [
   },
 ]
 
-export async function runMigrations(pool: Pool): Promise<void> {
-  await pool.query(
-    `CREATE TABLE IF NOT EXISTS schema_migrations (
-       id text PRIMARY KEY,
-       applied_at timestamptz NOT NULL DEFAULT now()
-     )`,
-  )
-  for (const migration of migrations) {
-    const applied = await pool.query('SELECT id FROM schema_migrations WHERE id = $1', [
-      migration.id,
-    ])
-    if (applied.rows.length > 0) continue
-    await pool.query('BEGIN')
-    try {
-      await pool.query(migration.sql)
-      await pool.query('INSERT INTO schema_migrations (id) VALUES ($1)', [migration.id])
-      await pool.query('COMMIT')
-    } catch (error) {
-      await pool.query('ROLLBACK')
-      throw error
+async function acquireMigrationLock(
+  client: PoolClient,
+  lockTimeoutMs: number,
+): Promise<void> {
+  const deadline = Date.now() + lockTimeoutMs
+  for (;;) {
+    const result = await client.query<{ locked: boolean }>(
+      'SELECT pg_try_advisory_lock($1, $2) AS locked',
+      [...MIGRATION_LOCK_KEYS],
+    )
+    if (result.rows[0]?.locked) return
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `timed out after ${lockTimeoutMs}ms waiting for the migration lock`,
+      )
     }
+    await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_INTERVAL_MS))
+  }
+}
+
+async function applyMigration(
+  client: PoolClient,
+  migration: Migration,
+): Promise<void> {
+  await client.query('BEGIN')
+  try {
+    const applied = await client.query(
+      'SELECT id FROM schema_migrations WHERE id = $1',
+      [migration.id],
+    )
+    if (applied.rows.length === 0) {
+      await client.query(migration.sql)
+      await client.query('INSERT INTO schema_migrations (id) VALUES ($1)', [
+        migration.id,
+      ])
+    }
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined)
+    throw new Error(`migration ${migration.id} failed`, { cause: error })
+  }
+}
+
+/**
+ * Runs pending migrations on a single pooled connection so that each
+ * BEGIN/COMMIT/ROLLBACK pair stays on the same session, and holds a
+ * session advisory lock for the whole run so concurrently starting API
+ * instances apply migrations one at a time instead of racing. Waiting
+ * for the lock is bounded: on timeout this rejects and the caller
+ * (API startup) fails instead of waiting silently forever. A failed
+ * migration is rolled back, leaving previously applied migrations and
+ * existing data untouched.
+ */
+export async function runMigrations(
+  pool: Pool,
+  options: RunMigrationsOptions = {},
+): Promise<void> {
+  const client = await pool.connect()
+  let locked = false
+  let failure: unknown
+  try {
+    await acquireMigrationLock(
+      client,
+      options.lockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS,
+    )
+    locked = true
+    await client.query(
+      `CREATE TABLE IF NOT EXISTS schema_migrations (
+         id text PRIMARY KEY,
+         applied_at timestamptz NOT NULL DEFAULT now()
+       )`,
+    )
+    for (const migration of options.migrations ?? migrations) {
+      await applyMigration(client, migration)
+    }
+  } catch (error) {
+    failure = error
+    throw error
+  } finally {
+    if (locked) {
+      await client
+        .query('SELECT pg_advisory_unlock($1, $2)', [...MIGRATION_LOCK_KEYS])
+        .catch(() => undefined)
+    }
+    // Destroy the connection after a failure so a session left in an
+    // unknown transaction state is never returned to the pool.
+    client.release(failure instanceof Error ? failure : undefined)
   }
 }
