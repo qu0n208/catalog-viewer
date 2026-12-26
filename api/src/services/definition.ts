@@ -1,4 +1,9 @@
 import type { DefinitionRepository, StoredDefinition } from '../db/definitions.js'
+import type { RecordRepository } from '../db/records.js'
+import {
+  planDefinitionChange,
+  type DefinitionChangeIssue,
+} from './definition-change.js'
 import { requireAdmin, type Actor } from './auth.js'
 import {
   defaultDefinitionDocument,
@@ -7,12 +12,18 @@ import {
 
 export interface DefinitionDependencies {
   definitions: DefinitionRepository
+  records: RecordRepository
 }
 
 export type SaveDefinitionResult =
   | { kind: 'saved'; version: number; document: DefinitionDocument }
   | { kind: 'conflict'; currentVersion: number }
   | { kind: 'forbidden' }
+  | {
+      kind: 'invalid'
+      prohibitions: DefinitionChangeIssue[]
+      warnings: DefinitionChangeIssue[]
+    }
 
 /** Latest definition, or the initial template at version 0 before the
  * first save so the edit screen always has something to start from. */
@@ -28,14 +39,35 @@ export async function saveDefinition(
   actor: Actor | null,
   expectedVersion: number,
   document: DefinitionDocument,
+  confirmWarnings = false,
 ): Promise<SaveDefinitionResult> {
   if (!requireAdmin(actor)) return { kind: 'forbidden' }
   const normalized = normalizeDocument(document)
+  const current = await getDefinition(deps)
+  if (current.version !== expectedVersion) {
+    return { kind: 'conflict', currentVersion: current.version }
+  }
+  // Definition changes are judged against existing records first
+  // (FR-DEF-04): prohibited changes never save, and changes that lose
+  // values save only after the caller confirmed the warnings.
+  const records = await deps.records.list()
+  const plan = planDefinitionChange(current.document, normalized, records)
+  if (
+    plan.prohibitions.length > 0 ||
+    (plan.warnings.length > 0 && !confirmWarnings)
+  ) {
+    return {
+      kind: 'invalid',
+      prohibitions: plan.prohibitions,
+      warnings: plan.warnings,
+    }
+  }
   const version = await deps.definitions.save(expectedVersion, normalized, actor.id)
   if (version === null) {
-    const current = await deps.definitions.getLatest()
-    return { kind: 'conflict', currentVersion: current?.version ?? 0 }
+    const latest = await deps.definitions.getLatest()
+    return { kind: 'conflict', currentVersion: latest?.version ?? 0 }
   }
+  await deps.records.rewriteValues(plan.rewrites, actor.id)
   return { kind: 'saved', version, document: normalized }
 }
 

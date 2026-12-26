@@ -66,6 +66,27 @@ const migrations: Migration[] = [
       CREATE INDEX records_parent_id_status_idx ON records (parent_id, status)
     `,
   },
+  {
+    id: '0004_record_history',
+    sql: `
+      ALTER TABLE records ADD COLUMN version integer NOT NULL DEFAULT 1;
+      CREATE TABLE record_history (
+        record_id text NOT NULL REFERENCES records (id),
+        version integer NOT NULL,
+        record_type text NOT NULL CHECK (record_type IN ('parent', 'child')),
+        parent_id text REFERENCES records (id),
+        status text NOT NULL CHECK (status IN ('draft', 'published', 'unpublished', 'deleted')),
+        values jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_by text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (record_id, version)
+      );
+      INSERT INTO record_history
+        (record_id, version, record_type, parent_id, status, values, created_by, created_at)
+      SELECT id, version, record_type, parent_id, status, values, created_by, updated_at
+      FROM records
+    `,
+  },
 ]
 
 async function acquireMigrationLock(

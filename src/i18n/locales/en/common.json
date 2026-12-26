@@ -153,7 +153,9 @@
     "conflict": "The definition was updated by another save. Reload and edit again.",
     "reload": "Reload",
     "invalid": "The definition is invalid. Check field labels, options, and other entries.",
-    "parentLabelRequired": "Parent type name is required."
+    "parentLabelRequired": "Parent type name is required.",
+    "changeProhibited": "This definition change is not allowed for the existing records.",
+    "changeWarning": "This definition change loses existing values. Continue? Deleted values do not come back even if the definition is restored from history."
   },
   "records": {
     "title": "Records",
@@ -194,7 +196,14 @@
     "types": {
       "parent": "Parent",
       "child": "Child"
-    }
+    },
+    "recover": "Recover",
+    "recovered": "Recovered.",
+    "history": "History",
+    "historyVersion": "Version {{version}}",
+    "restoreVersion": "Restore this version",
+    "restored": "Past version applied as a new version.",
+    "conflict": "Updated by another save. Reload and edit again."
   },
   "viewer": {
     "empty": "No published records yet.",

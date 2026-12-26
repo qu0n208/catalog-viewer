@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createApp, type AppDependencies } from '../app.js'
 import type { DefinitionRepository } from '../db/definitions.js'
-import type { RecordRepository, StoredRecord } from '../db/records.js'
+import type {
+  RecordHistoryEntry,
+  RecordRepository,
+  StoredRecord,
+} from '../db/records.js'
 import {
   defaultDefinitionDocument,
   type DefinitionDocument,
@@ -95,49 +99,119 @@ function sampleDocument(): DefinitionDocument {
 /** In-memory repositories with the same semantics as the SQL ones. */
 function createTestApp() {
   const document = sampleDocument()
+  let definitionVersion = 1
+  let currentDocument = document
   const definitions: DefinitionRepository = {
-    getLatest: async () => ({ version: 1, document }),
-    save: async () => null,
+    getLatest: async () => ({ version: definitionVersion, document: currentDocument }),
+    save: async (expectedVersion, next) => {
+      if (expectedVersion !== definitionVersion) return null
+      definitionVersion += 1
+      currentDocument = next
+      return definitionVersion
+    },
   }
   const stored = new Map<string, StoredRecord>()
+  const history = new Map<string, RecordHistoryEntry[]>()
+  const appendHistory = (record: StoredRecord, actorId: string) => {
+    const entries = history.get(record.id) ?? []
+    entries.push({
+      recordId: record.id,
+      version: record.version,
+      recordType: record.recordType,
+      parentId: record.parentId,
+      status: record.status,
+      values: record.values,
+      createdBy: actorId,
+      createdAt: new Date().toISOString(),
+    })
+    history.set(record.id, entries.slice(-20))
+  }
+  const apply = (
+    existing: StoredRecord,
+    snapshot: Pick<StoredRecord, 'values' | 'status' | 'parentId'>,
+    actorId: string,
+  ): StoredRecord => {
+    const updated: StoredRecord = {
+      ...existing,
+      ...snapshot,
+      version: existing.version + 1,
+      updatedAt: new Date().toISOString(),
+    }
+    stored.set(updated.id, updated)
+    appendHistory(updated, actorId)
+    return updated
+  }
+  const recoverChildren = (parentId: string, actorId: string) => {
+    for (const record of [...stored.values()]) {
+      if (record.parentId !== parentId || record.status !== 'deleted') continue
+      const snapshot = [...(history.get(record.id) ?? [])]
+        .reverse()
+        .find((entry) => entry.status !== 'deleted')
+      apply(
+        record,
+        snapshot
+          ? { values: snapshot.values, status: snapshot.status, parentId }
+          : { values: record.values, status: 'draft', parentId },
+        actorId,
+      )
+    }
+  }
   const records: RecordRepository = {
     async create(record) {
       const now = new Date().toISOString()
       const created: StoredRecord = {
         ...record,
         status: 'draft',
+        version: 1,
         createdAt: now,
         updatedAt: now,
       }
       stored.set(created.id, created)
+      appendHistory(created, record.createdBy)
       return created
     },
     async getById(id) {
       return stored.get(id) ?? null
     },
-    async update(id, values) {
+    async update(id, values, actorId, expectedVersion) {
       const existing = stored.get(id)
       if (!existing) return null
-      const updated = { ...existing, values, updatedAt: new Date().toISOString() }
-      stored.set(id, updated)
-      return updated
+      if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+        return 'conflict'
+      }
+      return apply(
+        existing,
+        { values, status: existing.status, parentId: existing.parentId },
+        actorId,
+      )
     },
-    async updateStatus(id, status) {
+    async updateStatus(id, status, actorId) {
       const existing = stored.get(id)
       if (!existing) return null
-      const updated = { ...existing, status, updatedAt: new Date().toISOString() }
-      stored.set(id, updated)
-      return updated
+      return apply(
+        existing,
+        { values: existing.values, status, parentId: existing.parentId },
+        actorId,
+      )
     },
-    async deleteWithChildren(id) {
+    async deleteWithChildren(id, actorId) {
       const existing = stored.get(id)
       if (!existing) return null
-      for (const record of stored.values()) {
-        if (record.id === id || record.parentId === id) {
-          stored.set(record.id, { ...record, status: 'deleted' })
+      if (existing.status === 'deleted') return existing
+      for (const record of [...stored.values()]) {
+        if (record.parentId === id && record.status !== 'deleted') {
+          apply(
+            record,
+            { values: record.values, status: 'deleted', parentId: record.parentId },
+            actorId,
+          )
         }
       }
-      return stored.get(id) ?? null
+      return apply(
+        existing,
+        { values: existing.values, status: 'deleted', parentId: existing.parentId },
+        actorId,
+      )
     },
     async list(options = {}) {
       const all = [...stored.values()]
@@ -146,6 +220,71 @@ function createTestApp() {
         .filter((record) => !options.parentId || record.parentId === options.parentId)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       return options.limit === undefined ? all : all.slice(0, options.limit)
+    },
+    async listHistory(id) {
+      return [...(history.get(id) ?? [])].reverse()
+    },
+    async restoreVersion(id, version, actorId) {
+      const existing = stored.get(id)
+      if (!existing) return null
+      const snapshot = (history.get(id) ?? []).find((entry) => entry.version === version)
+      if (!snapshot) return null
+      if (
+        existing.recordType === 'child' &&
+        snapshot.status !== 'deleted' &&
+        snapshot.parentId !== null &&
+        stored.get(snapshot.parentId)?.status === 'deleted'
+      ) {
+        return 'conflict'
+      }
+      const restored = apply(
+        existing,
+        { values: snapshot.values, status: snapshot.status, parentId: snapshot.parentId },
+        actorId,
+      )
+      if (
+        existing.recordType === 'parent' &&
+        existing.status === 'deleted' &&
+        snapshot.status !== 'deleted'
+      ) {
+        recoverChildren(id, actorId)
+      }
+      return restored
+    },
+    async recover(id, actorId) {
+      const existing = stored.get(id)
+      if (!existing) return null
+      if (existing.status !== 'deleted') return 'conflict'
+      if (
+        existing.recordType === 'child' &&
+        existing.parentId !== null &&
+        stored.get(existing.parentId)?.status === 'deleted'
+      ) {
+        return 'conflict'
+      }
+      const snapshot = [...(history.get(id) ?? [])]
+        .reverse()
+        .find((entry) => entry.status !== 'deleted')
+      const recovered = apply(
+        existing,
+        snapshot
+          ? { values: snapshot.values, status: snapshot.status, parentId: snapshot.parentId }
+          : { values: existing.values, status: 'draft', parentId: existing.parentId },
+        actorId,
+      )
+      if (existing.recordType === 'parent') recoverChildren(id, actorId)
+      return recovered
+    },
+    async rewriteValues(updates, actorId) {
+      for (const update of updates) {
+        const existing = stored.get(update.id)
+        if (!existing) continue
+        apply(
+          existing,
+          { values: update.values, status: existing.status, parentId: existing.parentId },
+          actorId,
+        )
+      }
     },
   }
   const deps: AppDependencies = {
@@ -432,6 +571,134 @@ describe('record routes', () => {
 
     const missing = await app.request('/records/missing-id', { headers: adminHeaders })
     expect(missing.status).toBe(404)
+  })
+
+  it('keeps history, restores a past version as a new version, and rejects stale edits', async () => {
+    const app = createTestApp()
+    const post = (path: string, body?: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        headers: adminHeaders,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    const created = (await (
+      await post('/records', { values: { name: '店A', score: 4 } })
+    ).json()) as StoredRecord
+    expect(created.version).toBe(1)
+
+    const updatedRes = await app.request(`/records/${created.id}`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({ values: { name: '店B', score: 3 }, expectedVersion: 1 }),
+    })
+    expect(updatedRes.status).toBe(200)
+    await expect(updatedRes.json()).resolves.toMatchObject({ version: 2 })
+
+    // A form opened at version 1 can no longer save over version 2.
+    const stale = await app.request(`/records/${created.id}`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({ values: { name: '店C' }, expectedVersion: 1 }),
+    })
+    expect(stale.status).toBe(409)
+
+    const historyRes = await app.request(`/records/${created.id}/history`, {
+      headers: adminHeaders,
+    })
+    expect(historyRes.status).toBe(200)
+    const { history } = (await historyRes.json()) as { history: RecordHistoryEntry[] }
+    expect(history.map((entry) => entry.version)).toEqual([2, 1])
+    expect(history[1]?.values).toMatchObject({ name: '店A' })
+
+    const restoredRes = await post(`/records/${created.id}/history/1/restore`)
+    expect(restoredRes.status).toBe(200)
+    await expect(restoredRes.json()).resolves.toMatchObject({
+      version: 3,
+      values: { name: '店A', score: 4 },
+    })
+  })
+
+  it('recovers a deleted parent together with its children', async () => {
+    const app = createTestApp()
+    const post = (path: string, body?: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        headers: adminHeaders,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    const parent = (await (
+      await post('/records', { values: { name: '親' } })
+    ).json()) as StoredRecord
+    const child = (await (
+      await post('/records', {
+        recordType: 'child',
+        parentId: parent.id,
+        values: { title: '子' },
+      })
+    ).json()) as StoredRecord
+    expect((await post(`/records/${parent.id}/publish`)).status).toBe(200)
+    expect((await post(`/records/${child.id}/publish`)).status).toBe(200)
+    expect((await post(`/records/${parent.id}/delete`)).status).toBe(200)
+
+    // The child alone cannot come back while the parent is deleted.
+    expect((await post(`/records/${child.id}/recover`)).status).toBe(409)
+
+    const recovered = await post(`/records/${parent.id}/recover`)
+    expect(recovered.status).toBe(200)
+    await expect(recovered.json()).resolves.toMatchObject({ status: 'published' })
+    const childAfter = (await (
+      await app.request(`/records/${child.id}`, { headers: adminHeaders })
+    ).json()) as StoredRecord
+    expect(childAfter.status).toBe('published')
+    expect((await app.request(`/public/records/${child.id}`)).status).toBe(200)
+  })
+
+  it('warns on field removal, deletes values after confirmation, and prohibits narrowing', async () => {
+    const app = createTestApp()
+    const created = (await (
+      await app.request('/records', {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify({ values: { name: '店A', score: 4.5, genre: 'curry' } }),
+      })
+    ).json()) as StoredRecord
+
+    const putDefinition = (document: DefinitionDocument, confirmWarnings = false) =>
+      app.request('/definition', {
+        method: 'PUT',
+        headers: adminHeaders,
+        body: JSON.stringify({ expectedVersion: 1, document, confirmWarnings }),
+      })
+
+    // Narrowing score max 5 -> 4 while a 4.5 exists is prohibited.
+    const narrowed = structuredClone(app.document)
+    narrowed.recordTypes.parent.fields.find((f) => f.id === 'score')!.max = 4
+    const narrowedRes = await putDefinition(narrowed)
+    expect(narrowedRes.status).toBe(400)
+    await expect(narrowedRes.json()).resolves.toMatchObject({
+      prohibitions: [
+        expect.objectContaining({ fieldId: 'score', code: 'range_narrowed', affectedCount: 1 }),
+      ],
+    })
+
+    // Removing the genre field warns first, then deletes the value.
+    const removed = structuredClone(app.document)
+    removed.recordTypes.parent.fields = removed.recordTypes.parent.fields.filter(
+      (f) => f.id !== 'genre',
+    )
+    const warned = await putDefinition(removed)
+    expect(warned.status).toBe(400)
+    await expect(warned.json()).resolves.toMatchObject({
+      warnings: [
+        expect.objectContaining({ fieldId: 'genre', code: 'field_removed', affectedCount: 1 }),
+      ],
+    })
+    expect((await putDefinition(removed, true)).status).toBe(200)
+    const after = (await (
+      await app.request(`/records/${created.id}`, { headers: adminHeaders })
+    ).json()) as StoredRecord
+    expect(after.values).not.toHaveProperty('genre')
+    expect(after.values).toMatchObject({ name: '店A', score: 4.5 })
   })
 })
 

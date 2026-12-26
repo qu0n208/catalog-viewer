@@ -16,6 +16,10 @@ const okDeps = {
     updateStatus: async () => null,
     deleteWithChildren: async () => null,
     list: async () => [],
+    listHistory: async () => [],
+    restoreVersion: async () => null,
+    recover: async () => null,
+    rewriteValues: async () => {},
   },
   auth: { devAdminEnabled: false, nodeEnv: 'test' },
 }

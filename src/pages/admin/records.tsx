@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button'
 import { useDefinition } from '@/features/definition/api'
 import {
   useRecord,
+  useRecordHistory,
   useRecords,
   useRecordStatusAction,
+  useRestoreRecordVersion,
   useSaveRecord,
   type RecordStatusAction,
 } from '@/features/records/api'
@@ -37,11 +39,13 @@ const actionLabels: Record<RecordStatusAction, string> = {
   publish: 'records.publish',
   unpublish: 'records.unpublish',
   delete: 'records.delete',
+  recover: 'records.recover',
 }
 const actionDoneLabels: Record<RecordStatusAction, string> = {
   publish: 'records.published',
   unpublish: 'records.unpublished',
   delete: 'records.deleted',
+  recover: 'records.recovered',
 }
 
 function availableActions(status: RecordStatus): RecordStatusAction[] {
@@ -52,7 +56,7 @@ function availableActions(status: RecordStatus): RecordStatusAction[] {
     case 'published':
       return ['unpublish', 'delete']
     case 'deleted':
-      return []
+      return ['recover']
   }
 }
 
@@ -163,6 +167,60 @@ export function RecordListPage() {
   )
 }
 
+function RecordHistorySection({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const history = useRecordHistory(id)
+  const restore = useRestoreRecordVersion()
+  const { toast } = useToast()
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{t('records.history')}</h2>
+      {restore.isError && (
+        <span role="alert" className="text-sm text-destructive">
+          {t('records.actionFailed')}
+        </span>
+      )}
+      <QueryState
+        query={history}
+        isEmpty={(data) => data.history.length === 0}
+        emptyMessage={t('records.empty')}
+      >
+        {(data) => (
+          <ul className="flex flex-col divide-y">
+            {data.history.map((entry) => (
+              <li key={entry.version} className="flex items-center gap-4 py-3">
+                <span className="font-medium">
+                  {t('records.historyVersion', { version: entry.version })}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {t(`records.statuses.${entry.status}`)} / {entry.createdBy} /{' '}
+                  {new Date(entry.createdAt).toLocaleString()}
+                </span>
+                <span className="ml-auto">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={restore.isPending}
+                    onClick={() => {
+                      void restore
+                        .mutateAsync({ id, version: entry.version })
+                        .then(() => toast(t('records.restored')))
+                        .catch(() => undefined)
+                    }}
+                  >
+                    {t('records.restoreVersion')}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </QueryState>
+    </section>
+  )
+}
+
 function RecordEditor({ id }: { id?: string }) {
   const { t } = useTranslation()
   const location = useLocation()
@@ -183,6 +241,7 @@ function RecordEditor({ id }: { id?: string }) {
         values,
         recordType: id ? undefined : parentIdParam ? 'child' : 'parent',
         parentId: id ? undefined : parentIdParam,
+        expectedVersion: id ? record.data?.version : undefined,
       })
       toast(t('records.saved'))
       if (!id) {
@@ -212,6 +271,7 @@ function RecordEditor({ id }: { id?: string }) {
             onClick={() => {
               saveRecord.reset()
               void definition.refetch()
+              void record.refetch()
             }}
           >
             {t('records.reload')}
@@ -296,6 +356,7 @@ function RecordEditor({ id }: { id?: string }) {
                         </QueryState>
                       </section>
                     )}
+                  <RecordHistorySection id={recordData.id} />
                 </>
               )}
             </QueryState>

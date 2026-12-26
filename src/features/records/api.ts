@@ -4,6 +4,7 @@ import { apiFetch } from '@/lib/api'
 import { env } from '@/lib/env'
 
 import {
+  recordHistorySchema,
   recordListSchema,
   recordSchema,
   type CatalogRecord,
@@ -17,6 +18,7 @@ export const recordKeys = {
   list: (filter: { status?: RecordStatus; parentId?: string }) =>
     ['records', 'list', filter.status ?? 'all', filter.parentId ?? ''] as const,
   detail: (id: string) => ['records', 'detail', id] as const,
+  history: (id: string) => ['records', 'history', id] as const,
 }
 
 function devAdminHeaders(): Record<string, string> | undefined {
@@ -62,6 +64,7 @@ export function useSaveRecord() {
       values: RecordValues
       recordType?: RecordType
       parentId?: string | null
+      expectedVersion?: number
     }) =>
       apiFetch(
         input.id ? `/records/${encodeURIComponent(input.id)}` : '/records',
@@ -73,6 +76,7 @@ export function useSaveRecord() {
             values: input.values,
             recordType: input.recordType,
             parentId: input.parentId,
+            expectedVersion: input.expectedVersion,
           }),
         },
       ),
@@ -83,7 +87,7 @@ export function useSaveRecord() {
   })
 }
 
-export type RecordStatusAction = 'publish' | 'unpublish' | 'delete'
+export type RecordStatusAction = 'publish' | 'unpublish' | 'delete' | 'recover'
 
 export function useRecordStatusAction() {
   const queryClient = useQueryClient()
@@ -93,6 +97,35 @@ export function useRecordStatusAction() {
         method: 'POST',
         headers: devAdminHeaders(),
       }),
+    onSuccess: (saved: CatalogRecord) => {
+      queryClient.setQueryData(recordKeys.detail(saved.id), saved)
+      void queryClient.invalidateQueries({ queryKey: recordKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['public'] })
+    },
+  })
+}
+
+export function useRecordHistory(id: string) {
+  return useQuery({
+    queryKey: recordKeys.history(id),
+    enabled: id !== '',
+    queryFn: ({ signal }) =>
+      apiFetch(`/records/${encodeURIComponent(id)}/history`, recordHistorySchema, {
+        signal,
+        headers: devAdminHeaders(),
+      }),
+  })
+}
+
+export function useRestoreRecordVersion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; version: number }) =>
+      apiFetch(
+        `/records/${encodeURIComponent(input.id)}/history/${input.version}/restore`,
+        recordSchema,
+        { method: 'POST', headers: devAdminHeaders() },
+      ),
     onSuccess: (saved: CatalogRecord) => {
       queryClient.setQueryData(recordKeys.detail(saved.id), saved)
       void queryClient.invalidateQueries({ queryKey: recordKeys.all })

@@ -1,4 +1,5 @@
 import type {
+  RecordHistoryEntry,
   RecordRepository,
   RecordStatus,
   RecordType,
@@ -117,6 +118,7 @@ export async function updateRecord(
   actor: Actor | null,
   id: string,
   values: RecordValues,
+  expectedVersion?: number,
 ): Promise<RecordResult> {
   if (!requireActor(actor)) return { kind: 'forbidden' }
   const existing = await deps.records.getById(id)
@@ -130,13 +132,17 @@ export async function updateRecord(
     existing.status === 'published',
   )
   if (issues.length > 0) return { kind: 'invalid', issues }
-  const record = await deps.records.update(id, values)
+  if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+    return { kind: 'conflict' }
+  }
+  const record = await deps.records.update(id, values, actor.id, expectedVersion)
+  if (record === 'conflict') return { kind: 'conflict' }
   return record ? { kind: 'ok', record } : { kind: 'not_found' }
 }
 
-export type RecordStatusAction = 'publish' | 'unpublish' | 'delete'
+export type RecordStatusAction = 'publish' | 'unpublish' | 'delete' | 'recover'
 
-const nextStatus: Record<RecordStatusAction, RecordStatus> = {
+const nextStatus: Record<Exclude<RecordStatusAction, 'recover'>, RecordStatus> = {
   publish: 'published',
   unpublish: 'unpublished',
   delete: 'deleted',
@@ -146,8 +152,8 @@ const nextStatus: Record<RecordStatusAction, RecordStatus> = {
  * Publication-state transitions. Publishing re-validates the stored
  * values against the latest definition including required fields, so
  * a definition change cannot let stale values go public. Deleted
- * records cannot be published or unpublished here; recovery belongs
- * to the history feature.
+ * records cannot be published or unpublished; `recover` restores the
+ * pre-delete version, with children when the record is a parent.
  */
 export async function changeRecordStatus(
   deps: RecordDependencies,
@@ -158,6 +164,12 @@ export async function changeRecordStatus(
   if (!requireActor(actor)) return { kind: 'forbidden' }
   const existing = await deps.records.getById(id)
   if (!existing) return { kind: 'not_found' }
+  if (action === 'recover') {
+    if (existing.status !== 'deleted') return { kind: 'conflict' }
+    const recovered = await deps.records.recover(id, actor.id)
+    if (recovered === 'conflict') return { kind: 'conflict' }
+    return recovered ? { kind: 'ok', record: recovered } : { kind: 'not_found' }
+  }
   if (existing.status === 'deleted' && action !== 'delete') return { kind: 'conflict' }
   if (action === 'unpublish' && existing.status !== 'published') {
     return { kind: 'conflict' }
@@ -167,11 +179,11 @@ export async function changeRecordStatus(
     if (issues.length > 0) return { kind: 'invalid', issues }
   }
   // Deleting a parent logically deletes its children in the same
-  // operation; recovery of the pair belongs to the history feature.
+  // operation; `recover` brings the pair back together.
   const record =
     action === 'delete'
-      ? await deps.records.deleteWithChildren(id)
-      : await deps.records.updateStatus(id, nextStatus[action])
+      ? await deps.records.deleteWithChildren(id, actor.id)
+      : await deps.records.updateStatus(id, nextStatus[action], actor.id)
   return record ? { kind: 'ok', record } : { kind: 'not_found' }
 }
 
@@ -196,4 +208,35 @@ export async function listRecords(
 ): Promise<ListRecordsResult> {
   if (!requireActor(actor)) return { kind: 'forbidden' }
   return { kind: 'ok', records: await deps.records.list(filter) }
+}
+
+export type RecordHistoryResult =
+  | { kind: 'ok'; history: RecordHistoryEntry[] }
+  | { kind: 'forbidden' }
+  | { kind: 'not_found' }
+
+export async function listRecordHistory(
+  deps: RecordDependencies,
+  actor: Actor | null,
+  id: string,
+): Promise<RecordHistoryResult> {
+  if (!requireActor(actor)) return { kind: 'forbidden' }
+  const existing = await deps.records.getById(id)
+  if (!existing) return { kind: 'not_found' }
+  return { kind: 'ok', history: await deps.records.listHistory(id) }
+}
+
+/** Re-applies a past version as a new version (FR-EDIT-09). */
+export async function restoreRecordVersion(
+  deps: RecordDependencies,
+  actor: Actor | null,
+  id: string,
+  version: number,
+): Promise<RecordResult> {
+  if (!requireActor(actor)) return { kind: 'forbidden' }
+  const existing = await deps.records.getById(id)
+  if (!existing) return { kind: 'not_found' }
+  const restored = await deps.records.restoreVersion(id, version, actor.id)
+  if (restored === 'conflict') return { kind: 'conflict' }
+  return restored ? { kind: 'ok', record: restored } : { kind: 'not_found' }
 }
