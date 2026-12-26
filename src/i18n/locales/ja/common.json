@@ -152,7 +152,9 @@
     "conflict": "定義が他の保存で更新されています。再読み込みしてから編集し直してください。",
     "reload": "再読み込み",
     "invalid": "定義の内容に不備があります。項目名や選択肢などを確認してください。",
-    "parentLabelRequired": "親タイプ名は必須です。"
+    "parentLabelRequired": "親タイプ名は必須です。",
+    "changeProhibited": "既存レコードのため、この定義変更はできません。",
+    "changeWarning": "この定義変更で既存の値が失われます。続行しますか。削除した値は、定義を履歴から戻しても復旧しません。"
   },
   "records": {
     "title": "レコード",
@@ -193,7 +195,14 @@
     "types": {
       "parent": "親",
       "child": "子"
-    }
+    },
+    "recover": "復旧する",
+    "recovered": "復旧しました。",
+    "history": "履歴",
+    "historyVersion": "第{{version}}版",
+    "restoreVersion": "この版に戻す",
+    "restored": "過去の版を新しい版として適用しました。",
+    "conflict": "他の保存で更新されています。再読み込みして編集し直してください。"
   },
   "viewer": {
     "empty": "公開されているレコードがありません。",

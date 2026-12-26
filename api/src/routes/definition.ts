@@ -18,13 +18,25 @@ const saveDefinitionRequestSchema = z
   .object({
     expectedVersion: z.number().int().min(0),
     document: definitionDocumentSchema,
+    // Set after the administrator confirmed data-losing warnings.
+    confirmWarnings: z.boolean().optional(),
   })
   .openapi('SaveDefinitionRequest')
+
+const definitionChangeIssueSchema = z.object({
+  recordType: z.enum(['parent', 'child']),
+  fieldId: z.string(),
+  code: z.string(),
+  message: z.string(),
+  affectedCount: z.number().int().min(0),
+})
 
 const errorSchema = z
   .object({
     message: z.string(),
     currentVersion: z.number().int().min(0).optional(),
+    prohibitions: z.array(definitionChangeIssueSchema).optional(),
+    warnings: z.array(definitionChangeIssueSchema).optional(),
   })
   .openapi('Error')
 
@@ -53,6 +65,11 @@ const saveDefinitionRoute = createRoute({
       content: { 'application/json': { schema: definitionResponseSchema } },
       description: 'Saved as a new version',
     },
+    400: {
+      content: { 'application/json': { schema: errorSchema } },
+      description:
+        'Definition change is prohibited, or loses existing data and needs warning confirmation',
+    },
     401: {
       content: { 'application/json': { schema: errorSchema } },
       description: 'Administrator authentication is required',
@@ -75,11 +92,30 @@ export function registerDefinitionRoutes(
   })
 
   app.openapi(saveDefinitionRoute, async (c) => {
-    const { expectedVersion, document } = c.req.valid('json')
+    const { expectedVersion, document, confirmWarnings } = c.req.valid('json')
     const actor = resolveActor(auth, c.req.raw.headers)
-    const result = await saveDefinition(deps, actor, expectedVersion, document)
+    const result = await saveDefinition(
+      deps,
+      actor,
+      expectedVersion,
+      document,
+      confirmWarnings ?? false,
+    )
     if (result.kind === 'forbidden') {
       return c.json({ message: 'Administrator authentication is required' }, 401)
+    }
+    if (result.kind === 'invalid') {
+      return c.json(
+        {
+          message:
+            result.prohibitions.length > 0
+              ? 'This definition change is not allowed for the existing records.'
+              : 'This definition change loses existing values. Confirm to proceed.',
+          prohibitions: result.prohibitions,
+          warnings: result.warnings,
+        },
+        400,
+      )
     }
     if (result.kind === 'conflict') {
       return c.json(

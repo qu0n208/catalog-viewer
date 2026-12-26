@@ -6,7 +6,9 @@ import {
   changeRecordStatus,
   createRecord,
   getRecord,
+  listRecordHistory,
   listRecords,
+  restoreRecordVersion,
   updateRecord,
   type RecordDependencies,
   type RecordStatusAction,
@@ -29,6 +31,7 @@ const recordSchema = z
     parentId: z.string().nullable(),
     status: z.enum(['draft', 'published', 'unpublished', 'deleted']),
     values: recordValuesSchema,
+    version: z.number().int().min(1),
     createdBy: z.string(),
     createdAt: z.string(),
     updatedAt: z.string(),
@@ -40,6 +43,8 @@ const saveRecordRequestSchema = z
     values: recordValuesSchema,
     recordType: z.enum(['parent', 'child']).optional(),
     parentId: z.string().nullable().optional(),
+    // Version the edit form was opened at; a mismatch conflicts.
+    expectedVersion: z.number().int().min(1).optional(),
   })
   .openapi('SaveRecordRequest')
 
@@ -173,6 +178,7 @@ const updateRecordRoute = createRoute({
     400: invalid,
     401: unauthorized,
     404: notFound,
+    409: conflict,
   },
 })
 
@@ -195,6 +201,61 @@ function statusRoute(action: RecordStatusAction, description: string) {
 const publishRecordRoute = statusRoute('publish', 'Published after re-validation')
 const unpublishRecordRoute = statusRoute('unpublish', 'Unpublished')
 const deleteRecordRoute = statusRoute('delete', 'Logically deleted')
+const recoverRecordRoute = statusRoute(
+  'recover',
+  'Recovered to the pre-delete version; a parent recovers its children too',
+)
+
+const historyEntrySchema = z
+  .object({
+    recordId: z.string(),
+    version: z.number().int().min(1),
+    recordType: z.enum(['parent', 'child']),
+    parentId: z.string().nullable(),
+    status: z.enum(['draft', 'published', 'unpublished', 'deleted']),
+    values: recordValuesSchema,
+    createdBy: z.string(),
+    createdAt: z.string(),
+  })
+  .openapi('RecordHistoryEntry')
+
+const listHistoryRoute = createRoute({
+  method: 'get',
+  path: '/records/{id}/history',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      content: {
+        'application/json': {
+          schema: z.object({ history: z.array(historyEntrySchema) }),
+        },
+      },
+      description: 'Saved versions, newest first (latest 20)',
+    },
+    401: unauthorized,
+    404: notFound,
+  },
+})
+
+const restoreVersionRoute = createRoute({
+  method: 'post',
+  path: '/records/{id}/history/{version}/restore',
+  request: {
+    params: z.object({
+      id: z.string(),
+      version: z.coerce.number().int().min(1),
+    }),
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: recordSchema } },
+      description: 'Past version re-applied as a new version',
+    },
+    401: unauthorized,
+    404: notFound,
+    409: conflict,
+  },
+})
 
 const listPublicRecordsRoute = createRoute({
   method: 'get',
@@ -253,12 +314,51 @@ export function registerRecordRoutes(
 
   app.openapi(updateRecordRoute, async (c) => {
     const { id } = c.req.valid('param')
-    const { values } = c.req.valid('json')
-    const result = await updateRecord(deps, resolveActor(auth, c.req.raw.headers), id, values)
+    const { values, expectedVersion } = c.req.valid('json')
+    const result = await updateRecord(
+      deps,
+      resolveActor(auth, c.req.raw.headers),
+      id,
+      values,
+      expectedVersion,
+    )
     if (result.kind === 'forbidden') return c.json({ message: 'Authentication is required' }, 401)
     if (result.kind === 'invalid') return c.json({ message: 'Values do not match the current definition. Reload and retry.', issues: result.issues }, 400)
     if (result.kind === 'not_found') return c.json({ message: 'Record not found' }, 404)
+    if (result.kind === 'conflict')
+      return c.json(
+        { message: 'The record was updated by someone else. Reload and retry.' },
+        409,
+      )
     if (result.kind !== 'ok') throw new Error('unreachable')
+    return c.json(result.record, 200)
+  })
+
+  app.openapi(listHistoryRoute, async (c) => {
+    const { id } = c.req.valid('param')
+    const result = await listRecordHistory(deps, resolveActor(auth, c.req.raw.headers), id)
+    if (result.kind === 'forbidden')
+      return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind !== 'ok') return c.json({ message: 'Record not found' }, 404)
+    return c.json({ history: result.history }, 200)
+  })
+
+  app.openapi(restoreVersionRoute, async (c) => {
+    const { id, version } = c.req.valid('param')
+    const result = await restoreRecordVersion(
+      deps,
+      resolveActor(auth, c.req.raw.headers),
+      id,
+      version,
+    )
+    if (result.kind === 'forbidden')
+      return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'conflict')
+      return c.json(
+        { message: 'This version cannot be restored in the current state' },
+        409,
+      )
+    if (result.kind !== 'ok') return c.json({ message: 'Record not found' }, 404)
     return c.json(result.record, 200)
   })
 
@@ -294,6 +394,7 @@ export function registerRecordRoutes(
   app.openapi(publishRecordRoute, statusHandler('publish') as never)
   app.openapi(unpublishRecordRoute, statusHandler('unpublish') as never)
   app.openapi(deleteRecordRoute, statusHandler('delete') as never)
+  app.openapi(recoverRecordRoute, statusHandler('recover') as never)
 
   app.openapi(listPublicRecordsRoute, async (c) => {
     return c.json(await listPublicRecords(deps), 200)

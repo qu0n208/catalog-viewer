@@ -502,6 +502,76 @@
           "currentVersion": {
             "type": "integer",
             "minimum": 0
+          },
+          "prohibitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "type": "string",
+                  "enum": [
+                    "parent",
+                    "child"
+                  ]
+                },
+                "fieldId": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "affectedCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "recordType",
+                "fieldId",
+                "code",
+                "message",
+                "affectedCount"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "type": "string",
+                  "enum": [
+                    "parent",
+                    "child"
+                  ]
+                },
+                "fieldId": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "affectedCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "recordType",
+                "fieldId",
+                "code",
+                "message",
+                "affectedCount"
+              ]
+            }
           }
         },
         "required": [
@@ -517,6 +587,9 @@
           },
           "document": {
             "$ref": "#/components/schemas/DefinitionDocument"
+          },
+          "confirmWarnings": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -575,6 +648,10 @@
               ]
             }
           },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
           "createdBy": {
             "type": "string"
           },
@@ -591,6 +668,7 @@
           "parentId",
           "status",
           "values",
+          "version",
           "createdBy",
           "createdAt",
           "updatedAt"
@@ -667,10 +745,87 @@
           "parentId": {
             "type": "string",
             "nullable": true
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
           "values"
+        ]
+      },
+      "RecordHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "child"
+            ]
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "unpublished",
+              "deleted"
+            ]
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "nullable": true
+                }
+              ]
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordId",
+          "version",
+          "recordType",
+          "parentId",
+          "status",
+          "values",
+          "createdBy",
+          "createdAt"
         ]
       },
       "PublicRecordList": {
@@ -1769,6 +1924,16 @@
               }
             }
           },
+          "400": {
+            "description": "Definition change is prohibited, or loses existing data and needs warning confirmation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Administrator authentication is required",
             "content": {
@@ -2015,6 +2180,138 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The transition is not allowed from the current status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/records/{id}/history": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved versions, newest first (latest 20)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RecordHistoryEntry"
+                      }
+                    }
+                  },
+                  "required": [
+                    "history"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/records/{id}/history/{version}/restore": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Past version re-applied as a new version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Record"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The transition is not allowed from the current status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
           }
         }
       }
@@ -2166,6 +2463,72 @@
         "responses": {
           "200": {
             "description": "Logically deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Record"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Values do not match the current definition; reload and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The transition is not allowed from the current status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/records/{id}/recover": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recovered to the pre-delete version; a parent recovers its children too",
             "content": {
               "application/json": {
                 "schema": {

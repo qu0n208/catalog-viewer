@@ -23,7 +23,11 @@ export function useDefinition() {
 export function useSaveDefinition() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { expectedVersion: number; document: DefinitionDocument }) =>
+    mutationFn: (input: {
+      expectedVersion: number
+      document: DefinitionDocument
+      confirmWarnings?: boolean
+    }) =>
       apiFetch('/definition', definitionResponseSchema, {
         method: 'PUT',
         headers: env.VITE_DEV_ADMIN_ENABLED ? { 'X-Dev-Admin': '1' } : undefined,

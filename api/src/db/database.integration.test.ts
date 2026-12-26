@@ -57,15 +57,15 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
     expect(created.status).toBe('draft')
     expect(created.values).toMatchObject({ name: '店A', score: 4.5 })
 
-    const updated = await database.records.update(id, { name: '店B' })
+    const updated = await database.records.update(id, { name: '店B' }, 'test', created.version)
     expect(updated?.values).toEqual({ name: '店B' })
 
-    const published = await database.records.updateStatus(id, 'published')
+    const published = await database.records.updateStatus(id, 'published', 'test')
     expect(published?.status).toBe('published')
     const listed = await database.records.list({ status: 'published', limit: 100 })
     expect(listed.map((record) => record.id)).toContain(id)
 
-    const deleted = await database.records.updateStatus(id, 'deleted')
+    const deleted = await database.records.updateStatus(id, 'deleted', 'test')
     expect(deleted?.status).toBe('deleted')
     await expect(database.records.getById('missing-id')).resolves.toBeNull()
   })
@@ -91,10 +91,26 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
     expect(child).toMatchObject({ recordType: 'child', parentId })
     const children = await database.records.list({ parentId })
     expect(children.map((record) => record.id)).toEqual([childId])
-    await database.records.deleteWithChildren(parentId)
+    await database.records.deleteWithChildren(parentId, 'test')
     await expect(database.records.getById(childId)).resolves.toMatchObject({
       status: 'deleted',
     })
+    const history = await database.records.listHistory(childId)
+    expect(history.length).toBeGreaterThanOrEqual(2)
+    expect(history[0]?.status).toBe('deleted')
+    // Recovering the parent brings the child back with it.
+    await expect(database.records.recover(parentId, 'test')).resolves.toMatchObject({
+      status: 'draft',
+    })
+    await expect(database.records.getById(childId)).resolves.toMatchObject({
+      status: 'draft',
+    })
+    // A stale expected version conflicts instead of overwriting.
+    const current = await database.records.getById(parentId)
+    await expect(
+      database.records.update(parentId, { name: '上書き' }, 'test', 1),
+    ).resolves.toBe('conflict')
+    expect(current?.version).toBeGreaterThan(1)
   })
 
   // Migration tests run in a throwaway schema so they can start from an
@@ -136,6 +152,7 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
         '0001_metadata_definitions',
         '0002_records',
         '0003_record_parent_child',
+        '0004_record_history',
       ])
     })
   })

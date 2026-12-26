@@ -22,6 +22,7 @@ export const recordSchema = z.object({
   parentId: z.string().nullable(),
   status: recordStatusSchema,
   values: z.record(z.string(), recordValueSchema),
+  version: z.number().int().min(1),
   createdBy: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -29,3 +30,19 @@ export const recordSchema = z.object({
 export type CatalogRecord = z.infer<typeof recordSchema>
 
 export const recordListSchema = z.object({ records: z.array(recordSchema) })
+
+export const recordHistoryEntrySchema = z.object({
+  recordId: z.string(),
+  version: z.number().int().min(1),
+  recordType: recordTypeSchema,
+  parentId: z.string().nullable(),
+  status: recordStatusSchema,
+  values: z.record(z.string(), recordValueSchema),
+  createdBy: z.string(),
+  createdAt: z.string(),
+})
+export type RecordHistoryEntry = z.infer<typeof recordHistoryEntrySchema>
+
+export const recordHistorySchema = z.object({
+  history: z.array(recordHistoryEntrySchema),
+})

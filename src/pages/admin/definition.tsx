@@ -33,7 +33,10 @@ function DefinitionPage() {
                   {saveDefinition.error instanceof ApiError &&
                   saveDefinition.error.status === 409
                     ? t('definition.conflict')
-                    : t('definition.saveFailed')}
+                    : saveDefinition.error instanceof ApiError &&
+                        saveDefinition.error.status === 400
+                      ? t('definition.changeProhibited')
+                      : t('definition.saveFailed')}
                 </span>
                 <Button
                   type="button"
@@ -59,8 +62,35 @@ function DefinitionPage() {
                     document,
                   })
                   toast(t('definition.saved'))
-                } catch {
-                  // Shown via the alert above.
+                } catch (error) {
+                  // Data-losing changes warn first; confirm, then re-save.
+                  const body =
+                    error instanceof ApiError ? error.body : undefined
+                  const warnings =
+                    body && typeof body === 'object' && 'warnings' in body
+                      ? (body as { warnings?: unknown[] }).warnings
+                      : undefined
+                  const prohibitions =
+                    body && typeof body === 'object' && 'prohibitions' in body
+                      ? (body as { prohibitions?: unknown[] }).prohibitions
+                      : undefined
+                  if (
+                    warnings &&
+                    warnings.length > 0 &&
+                    (!prohibitions || prohibitions.length === 0) &&
+                    window.confirm(t('definition.changeWarning'))
+                  ) {
+                    try {
+                      await saveDefinition.mutateAsync({
+                        expectedVersion: data.version,
+                        document,
+                        confirmWarnings: true,
+                      })
+                      toast(t('definition.saved'))
+                    } catch {
+                      // Shown via the alert above.
+                    }
+                  }
                 }
               }}
             />
