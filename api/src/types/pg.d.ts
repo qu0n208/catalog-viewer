@@ -5,7 +5,7 @@ declare module 'pg' {
 
   export class Pool {
     constructor(options: { connectionString: string })
-    query(text: string): Promise<QueryResult>
+    query(text: string, params?: unknown[]): Promise<QueryResult>
     end(): Promise<void>
   }
 }

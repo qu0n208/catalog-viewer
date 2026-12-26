@@ -6,9 +6,12 @@ import { checkStorageEndpoint } from './services/health.js'
 
 const config = parseEnv(process.env)
 const database = createDatabase(config.DATABASE_URL)
+await database.migrate()
 const app = createApp({
   checkDatabase: () => database.check(),
   checkStorage: () => checkStorageEndpoint(config.S3_ENDPOINT),
+  definitions: database.definitions,
+  auth: { devAdminEnabled: config.DEV_ADMIN_ENABLED, nodeEnv: config.NODE_ENV },
 })
 
 const server = createServer(async (req, res) => {

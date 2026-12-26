@@ -4,6 +4,8 @@ WORKDIR /app
 RUN npm install -g npm@11.21.3 --ignore-scripts && npm cache clean --force
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --ignore-scripts
+ARG VITE_DEV_ADMIN_ENABLED=false
+ENV VITE_DEV_ADMIN_ENABLED=$VITE_DEV_ADMIN_ENABLED
 COPY . .
 RUN npm run build && npm run build:api
 

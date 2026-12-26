@@ -5,6 +5,11 @@ import { createApp, createOpenApiDocument } from './app.js'
 const okDeps = {
   checkDatabase: async () => {},
   checkStorage: async () => {},
+  definitions: {
+    getLatest: async () => null,
+    save: async () => null,
+  },
+  auth: { devAdminEnabled: false, nodeEnv: 'test' },
 }
 
 describe('health route', () => {
@@ -19,10 +24,10 @@ describe('health route', () => {
 
   it('returns degraded when a dependency is unreachable', async () => {
     const app = createApp({
+      ...okDeps,
       checkDatabase: async () => {
         throw new Error('down')
       },
-      checkStorage: async () => {},
     })
     const res = await app.request('/health')
     expect(res.status).toBe(503)

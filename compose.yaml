@@ -6,6 +6,10 @@ services:
     build:
       context: .
       target: web
+      args:
+        VITE_DEV_ADMIN_ENABLED: ${DEV_ADMIN_ENABLED:-false}
+    environment:
+      API_UPSTREAM: http://api:3000
     ports:
       - "127.0.0.1:5173:4173"
     depends_on:
@@ -20,6 +24,10 @@ services:
       context: .
       target: api
     environment:
+      # Local reference configuration only. A public deployment must
+      # run with NODE_ENV=production and DEV_ADMIN_ENABLED=false.
+      NODE_ENV: ${NODE_ENV:-development}
+      DEV_ADMIN_ENABLED: ${DEV_ADMIN_ENABLED:-false}
       API_HOST: 0.0.0.0
       API_PORT: "3000"
       DATABASE_URL: postgres://catalog:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/catalog
