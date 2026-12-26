@@ -1,6 +1,7 @@
 import type {
   RecordRepository,
   RecordStatus,
+  RecordType,
   RecordValues,
   StoredRecord,
 } from '../db/records.js'
@@ -34,26 +35,78 @@ function requireActor(actor: Actor | null): actor is Actor {
 
 async function validate(
   deps: RecordDependencies,
+  recordType: RecordType,
   values: RecordValues,
   requireRequired = false,
 ): Promise<RecordValidationIssue[]> {
   const definition = await getDefinition(deps)
-  return validateRecordValues(definition.document.recordTypes.parent.fields, values, {
-    requireRequired,
-  })
+  const typeDefinition = definition.document.recordTypes[recordType]
+  if (!typeDefinition) {
+    return [
+      {
+        fieldId: 'recordType',
+        code: 'unknown_record_type',
+        message: 'The child record type is not defined',
+      },
+    ]
+  }
+  return validateRecordValues(typeDefinition.fields, values, { requireRequired })
+}
+
+export interface CreateRecordInput {
+  values: RecordValues
+  recordType?: RecordType
+  parentId?: string | null
 }
 
 export async function createRecord(
   deps: RecordDependencies,
   actor: Actor | null,
-  values: RecordValues,
+  input: CreateRecordInput,
 ): Promise<RecordResult> {
   if (!requireActor(actor)) return { kind: 'forbidden' }
-  const issues = await validate(deps, values)
+  const recordType = input.recordType ?? 'parent'
+  const parentId = input.parentId ?? null
+  // A child belongs to exactly one existing, non-deleted parent; a
+  // parent has no parent. Shape errors are reported like value errors.
+  if (recordType === 'parent' && parentId !== null) {
+    return {
+      kind: 'invalid',
+      issues: [
+        { fieldId: 'parentId', code: 'invalid_parent', message: 'Parent records have no parent' },
+      ],
+    }
+  }
+  if (recordType === 'child') {
+    if (parentId === null) {
+      return {
+        kind: 'invalid',
+        issues: [
+          { fieldId: 'parentId', code: 'required', message: 'Child records need a parent' },
+        ],
+      }
+    }
+    const parent = await deps.records.getById(parentId)
+    if (!parent || parent.recordType !== 'parent' || parent.status === 'deleted') {
+      return {
+        kind: 'invalid',
+        issues: [
+          {
+            fieldId: 'parentId',
+            code: 'invalid_parent',
+            message: 'Parent record does not exist or is deleted',
+          },
+        ],
+      }
+    }
+  }
+  const issues = await validate(deps, recordType, input.values)
   if (issues.length > 0) return { kind: 'invalid', issues }
   const record = await deps.records.create({
     id: crypto.randomUUID(),
-    values,
+    recordType,
+    parentId,
+    values: input.values,
     createdBy: actor.id,
   })
   return { kind: 'ok', record }
@@ -70,7 +123,12 @@ export async function updateRecord(
   if (!existing) return { kind: 'not_found' }
   // Published records reflect edits immediately, so an edit must not
   // empty a required field; drafts may stay incomplete.
-  const issues = await validate(deps, values, existing.status === 'published')
+  const issues = await validate(
+    deps,
+    existing.recordType,
+    values,
+    existing.status === 'published',
+  )
   if (issues.length > 0) return { kind: 'invalid', issues }
   const record = await deps.records.update(id, values)
   return record ? { kind: 'ok', record } : { kind: 'not_found' }
@@ -105,10 +163,15 @@ export async function changeRecordStatus(
     return { kind: 'conflict' }
   }
   if (action === 'publish') {
-    const issues = await validate(deps, existing.values, true)
+    const issues = await validate(deps, existing.recordType, existing.values, true)
     if (issues.length > 0) return { kind: 'invalid', issues }
   }
-  const record = await deps.records.updateStatus(id, nextStatus[action])
+  // Deleting a parent logically deletes its children in the same
+  // operation; recovery of the pair belongs to the history feature.
+  const record =
+    action === 'delete'
+      ? await deps.records.deleteWithChildren(id)
+      : await deps.records.updateStatus(id, nextStatus[action])
   return record ? { kind: 'ok', record } : { kind: 'not_found' }
 }
 
@@ -129,8 +192,8 @@ export type ListRecordsResult =
 export async function listRecords(
   deps: RecordDependencies,
   actor: Actor | null,
-  status?: RecordStatus,
+  filter: { status?: RecordStatus; recordType?: RecordType; parentId?: string } = {},
 ): Promise<ListRecordsResult> {
   if (!requireActor(actor)) return { kind: 'forbidden' }
-  return { kind: 'ok', records: await deps.records.list(status) }
+  return { kind: 'ok', records: await deps.records.list(filter) }
 }

@@ -60,6 +60,35 @@ function sampleDocument(): DefinitionDocument {
       },
     ],
   }
+  document.recordTypes.child = {
+    label: 'レビュー',
+    fields: [
+      {
+        id: 'title',
+        label: '題名',
+        type: 'string',
+        required: true,
+        visibleToViewer: true,
+        order: 0,
+      },
+      {
+        id: 'comment',
+        label: 'コメント',
+        type: 'string',
+        required: false,
+        visibleToViewer: true,
+        order: 1,
+      },
+      {
+        id: 'childInternal',
+        label: '子内部メモ',
+        type: 'string',
+        required: false,
+        visibleToViewer: false,
+        order: 2,
+      },
+    ],
+  }
   return document
 }
 
@@ -100,11 +129,23 @@ function createTestApp() {
       stored.set(id, updated)
       return updated
     },
-    async list(status, limit) {
+    async deleteWithChildren(id) {
+      const existing = stored.get(id)
+      if (!existing) return null
+      for (const record of stored.values()) {
+        if (record.id === id || record.parentId === id) {
+          stored.set(record.id, { ...record, status: 'deleted' })
+        }
+      }
+      return stored.get(id) ?? null
+    },
+    async list(options = {}) {
       const all = [...stored.values()]
-        .filter((record) => !status || record.status === status)
+        .filter((record) => !options.status || record.status === options.status)
+        .filter((record) => !options.recordType || record.recordType === options.recordType)
+        .filter((record) => !options.parentId || record.parentId === options.parentId)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      return limit === undefined ? all : all.slice(0, limit)
+      return options.limit === undefined ? all : all.slice(0, options.limit)
     },
   }
   const deps: AppDependencies = {
@@ -283,6 +324,101 @@ describe('record routes', () => {
       headers: adminHeaders,
     })
     expect(republish.status).toBe(409)
+  })
+
+
+  it('child records need a parent and are public only with a published parent', async () => {
+    const app = createTestApp()
+    const post = async (path: string, body?: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        headers: adminHeaders,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    const parent = (await (
+      await post('/records', { values: { name: '親店' } })
+    ).json()) as StoredRecord
+    expect(parent.recordType).toBe('parent')
+    expect(parent.parentId).toBeNull()
+
+    // Child without a parent, and with a missing parent, are rejected.
+    expect(
+      (await post('/records', { recordType: 'child', values: { title: '子' } })).status,
+    ).toBe(400)
+    expect(
+      (
+        await post('/records', {
+          recordType: 'child',
+          parentId: 'missing',
+          values: { title: '子' },
+        })
+      ).status,
+    ).toBe(400)
+
+    const childRes = await post('/records', {
+      recordType: 'child',
+      parentId: parent.id,
+      values: { title: 'レビュー1', childInternal: 'secret' },
+    })
+    expect(childRes.status).toBe(201)
+    const child = (await childRes.json()) as StoredRecord
+    expect(child).toMatchObject({ recordType: 'child', parentId: parent.id })
+
+    // Edit + publish the child while the parent is still a draft:
+    // neither the child detail nor the parent detail is public.
+    const edited = await app.request(`/records/${child.id}`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({ values: { title: 'レビュー改', childInternal: 'secret' } }),
+    })
+    expect(edited.status).toBe(200)
+    expect((await post(`/records/${child.id}/publish`)).status).toBe(200)
+    expect((await app.request(`/public/records/${child.id}`)).status).toBe(404)
+    expect((await app.request(`/public/records/${parent.id}`)).status).toBe(404)
+
+    // Publishing the parent exposes both; the parent detail lists the
+    // child and the child detail links back to the parent.
+    expect((await post(`/records/${parent.id}/publish`)).status).toBe(200)
+    const parentDetail = await app.request(`/public/records/${parent.id}`)
+    expect(parentDetail.status).toBe(200)
+    const parentBody = (await parentDetail.json()) as {
+      children: { id: string; values: Record<string, unknown> }[]
+    }
+    expect(parentBody.children.map((record) => record.id)).toEqual([child.id])
+    expect(parentBody.children[0]?.values).not.toHaveProperty('childInternal')
+
+    const childDetail = await app.request(`/public/records/${child.id}`)
+    expect(childDetail.status).toBe(200)
+    const childBody = (await childDetail.json()) as {
+      record: { values: Record<string, unknown> }
+      parent: { id: string } | null
+    }
+    expect(childBody.record.values).toMatchObject({ title: 'レビュー改' })
+    expect(childBody.record.values).not.toHaveProperty('childInternal')
+    expect(childBody.parent?.id).toBe(parent.id)
+
+    // The viewer list stays parent-only.
+    const list = (await (await app.request('/public/records')).json()) as {
+      records: { id: string }[]
+    }
+    expect(list.records.map((record) => record.id)).toContain(parent.id)
+    expect(list.records.map((record) => record.id)).not.toContain(child.id)
+
+    // Unpublishing the parent hides the child again, keeping its state.
+    expect((await post(`/records/${parent.id}/unpublish`)).status).toBe(200)
+    expect((await app.request(`/public/records/${child.id}`)).status).toBe(404)
+    const childAdmin = (await (
+      await app.request(`/records/${child.id}`, { headers: adminHeaders })
+    ).json()) as StoredRecord
+    expect(childAdmin.status).toBe('published')
+
+    // Deleting the parent logically deletes the child too.
+    expect((await post(`/records/${parent.id}/delete`)).status).toBe(200)
+    const deletedChild = (await (
+      await app.request(`/records/${child.id}`, { headers: adminHeaders })
+    ).json()) as StoredRecord
+    expect(deletedChild.status).toBe('deleted')
+    expect((await app.request(`/public/records/${child.id}`)).status).toBe(404)
   })
 
   it('requires authentication and returns 404 for missing records', async () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { QueryState } from '@/components/query-state'
 import { useToast } from '@/components/toast-context'
@@ -62,7 +62,13 @@ function RecordStatusActions({ record }: { record: CatalogRecord }) {
   const action = useRecordStatusAction()
   const { toast } = useToast()
   const run = async (candidate: RecordStatusAction) => {
-    if (candidate === 'delete' && !window.confirm(t('records.deleteConfirm'))) return
+    if (
+      candidate === 'delete' &&
+      !window.confirm(
+        t(record.recordType === 'parent' ? 'records.deleteParentConfirm' : 'records.deleteConfirm'),
+      )
+    )
+      return
     try {
       await action.mutateAsync({ id: record.id, action: candidate })
       toast(t(actionDoneLabels[candidate]))
@@ -100,7 +106,7 @@ export function RecordListPage() {
   const location = useLocation()
   const locale = localeFromPathname(location.pathname)
   const [status, setStatus] = useState<RecordStatus | 'all'>('all')
-  const records = useRecords(status === 'all' ? undefined : status)
+  const records = useRecords(status === 'all' ? {} : { status })
 
   return (
     <div className="flex flex-col gap-6">
@@ -139,6 +145,7 @@ export function RecordListPage() {
                   {summary(record.values) || record.id}
                 </Link>
                 <span className="text-sm text-muted-foreground">
+                  {t(`records.types.${record.recordType}`)} /{' '}
                   {t(`records.statuses.${record.status}`)}
                 </span>
                 <span className="ml-auto flex items-center gap-4">
@@ -161,14 +168,22 @@ function RecordEditor({ id }: { id?: string }) {
   const location = useLocation()
   const locale = localeFromPathname(location.pathname)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const parentIdParam = searchParams.get('parentId')
   const definition = useDefinition()
   const record = useRecord(id ?? '')
+  const children = useRecords({ parentId: id ?? '' }, id !== undefined)
   const saveRecord = useSaveRecord()
   const { toast } = useToast()
 
   const onSave = async (values: RecordValues) => {
     try {
-      const saved = await saveRecord.mutateAsync({ id, values })
+      const saved = await saveRecord.mutateAsync({
+        id,
+        values,
+        recordType: id ? undefined : parentIdParam ? 'child' : 'parent',
+        parentId: id ? undefined : parentIdParam,
+      })
       toast(t('records.saved'))
       if (!id) {
         void navigate(localizedPath(`/admin/records/${saved.id}`, locale), { replace: true })
@@ -215,19 +230,83 @@ function RecordEditor({ id }: { id?: string }) {
                     </span>
                     <RecordStatusActions record={recordData} />
                   </div>
+                  {recordData.parentId && (
+                    <Link
+                      className="text-sm underline-offset-4 hover:underline"
+                      to={localizedPath(`/admin/records/${recordData.parentId}`, locale)}
+                    >
+                      {t('records.backToParent')}
+                    </Link>
+                  )}
                   <RecordForm
-                  key={recordData.updatedAt}
-                  fields={definitionData.document.recordTypes.parent.fields}
-                  initial={recordData.values}
-                  saving={saveRecord.isPending}
+                    key={recordData.updatedAt}
+                    fields={
+                      (recordData.recordType === 'child'
+                        ? definitionData.document.recordTypes.child
+                        : definitionData.document.recordTypes.parent
+                      )?.fields ?? []
+                    }
+                    initial={recordData.values}
+                    saving={saveRecord.isPending}
                     onSave={onSave}
                   />
+                  {recordData.recordType === 'parent' &&
+                    definitionData.document.recordTypes.child && (
+                      <section className="flex flex-col gap-3">
+                        <div className="flex items-center justify-between">
+                          <h2 className="text-lg font-semibold">
+                            {definitionData.document.recordTypes.child.label}
+                          </h2>
+                          <Button asChild variant="secondary" size="sm">
+                            <Link
+                              to={localizedPath(
+                                `/admin/records/new?parentId=${recordData.id}`,
+                                locale,
+                              )}
+                            >
+                              {t('records.newChild')}
+                            </Link>
+                          </Button>
+                        </div>
+                        <QueryState
+                          query={children}
+                          isEmpty={(data) => data.records.length === 0}
+                          emptyMessage={t('records.empty')}
+                        >
+                          {(data) => (
+                            <ul className="flex flex-col divide-y">
+                              {data.records.map((child) => (
+                                <li key={child.id} className="flex items-center gap-4 py-3">
+                                  <Link
+                                    className="font-medium underline-offset-4 hover:underline"
+                                    to={localizedPath(`/admin/records/${child.id}`, locale)}
+                                  >
+                                    {summary(child.values) || child.id}
+                                  </Link>
+                                  <span className="text-sm text-muted-foreground">
+                                    {t(`records.statuses.${child.status}`)}
+                                  </span>
+                                  <span className="ml-auto">
+                                    <RecordStatusActions record={child} />
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </QueryState>
+                      </section>
+                    )}
                 </>
               )}
             </QueryState>
           ) : (
             <RecordForm
-              fields={definitionData.document.recordTypes.parent.fields}
+              fields={
+                (parentIdParam
+                  ? definitionData.document.recordTypes.child
+                  : definitionData.document.recordTypes.parent
+                )?.fields ?? []
+              }
               initial={{}}
               saving={saveRecord.isPending}
               onSave={onSave}

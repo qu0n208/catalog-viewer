@@ -34,6 +34,7 @@ function createTestApp(repository: DefinitionRepository, devAdminEnabled = true)
       getById: async () => null,
       update: async () => null,
     updateStatus: async () => null,
+      deleteWithChildren: async () => null,
       list: async () => [],
     },
     auth: { devAdminEnabled, nodeEnv: 'test' },

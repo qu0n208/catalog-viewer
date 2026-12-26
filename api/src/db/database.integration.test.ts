@@ -49,6 +49,8 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
     const id = `test-${Date.now()}`
     const created = await database.records.create({
       id,
+      recordType: 'parent',
+      parentId: null,
       values: { name: '店A', score: 4.5, tags: ['辛い'] },
       createdBy: 'test',
     })
@@ -60,12 +62,39 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
 
     const published = await database.records.updateStatus(id, 'published')
     expect(published?.status).toBe('published')
-    const listed = await database.records.list('published', 100)
+    const listed = await database.records.list({ status: 'published', limit: 100 })
     expect(listed.map((record) => record.id)).toContain(id)
 
     const deleted = await database.records.updateStatus(id, 'deleted')
     expect(deleted?.status).toBe('deleted')
     await expect(database.records.getById('missing-id')).resolves.toBeNull()
+  })
+
+  it('stores children under a parent and deletes them with the parent', async () => {
+    const suffix = Date.now()
+    const parentId = `test-parent-${suffix}`
+    const childId = `test-child-${suffix}`
+    await database.records.create({
+      id: parentId,
+      recordType: 'parent',
+      parentId: null,
+      values: { name: '親' },
+      createdBy: 'test',
+    })
+    const child = await database.records.create({
+      id: childId,
+      recordType: 'child',
+      parentId,
+      values: { title: '子' },
+      createdBy: 'test',
+    })
+    expect(child).toMatchObject({ recordType: 'child', parentId })
+    const children = await database.records.list({ parentId })
+    expect(children.map((record) => record.id)).toEqual([childId])
+    await database.records.deleteWithChildren(parentId)
+    await expect(database.records.getById(childId)).resolves.toMatchObject({
+      status: 'deleted',
+    })
   })
 
   // Migration tests run in a throwaway schema so they can start from an
@@ -106,6 +135,7 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
       expect(applied.rows.map((row) => row.id)).toEqual([
         '0001_metadata_definitions',
         '0002_records',
+        '0003_record_parent_child',
       ])
     })
   })

@@ -13,8 +13,13 @@ export type RecordValues = Record<string, RecordValue>
 export const recordStatusSchema = z.enum(['draft', 'published', 'unpublished', 'deleted'])
 export type RecordStatus = z.infer<typeof recordStatusSchema>
 
+export const recordTypeSchema = z.enum(['parent', 'child'])
+export type RecordType = z.infer<typeof recordTypeSchema>
+
 export const recordSchema = z.object({
   id: z.string(),
+  recordType: recordTypeSchema,
+  parentId: z.string().nullable(),
   status: recordStatusSchema,
   values: z.record(z.string(), recordValueSchema),
   createdBy: z.string(),

@@ -66,9 +66,12 @@ async function expectNoSeriousViolations(page: Page, testInfo: TestInfo, label: 
 const publicSite = {
   site: { name: 'サンプルサイト', description: '公開レコードの一覧です。', searchInflow: true },
   parentLabel: '店舗',
+  childLabel: null,
   fields: [
     { id: 'name', label: '店名', type: 'string', required: true, visibleToViewer: true, order: 0 },
   ],
+  parentFields: [],
+  childFields: [],
   display: {
     list: { format: 'card', fields: [] },
     detail: { fields: [] },
@@ -79,6 +82,8 @@ const publicSite = {
 }
 const publicRecord = {
   id: 'record-1',
+  recordType: 'parent',
+  parentId: null,
   values: { name: '店A' },
   updatedAt: '2026-12-20T00:00:00.000Z',
 }
@@ -93,7 +98,12 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/public/records/record-1', async (route) => {
     await route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ ...publicSite, record: publicRecord }),
+      body: JSON.stringify({
+        ...publicSite,
+        record: publicRecord,
+        children: [],
+        parent: null,
+      }),
     })
   })
   await page.route('**/api/public/records/draft-1', async (route) => {

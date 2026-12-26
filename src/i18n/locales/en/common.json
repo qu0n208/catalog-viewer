@@ -187,7 +187,14 @@
     "deleted": "Deleted.",
     "publishInvalid": "Cannot publish: some values, such as required fields, do not match the definition.",
     "actionFailed": "The action failed. Please try again.",
-    "deleteConfirm": "Delete this record?"
+    "deleteConfirm": "Delete this record?",
+    "newChild": "Add child record",
+    "backToParent": "← Back to parent record",
+    "deleteParentConfirm": "Delete this record? Its child records will also be logically deleted.",
+    "types": {
+      "parent": "Parent",
+      "child": "Child"
+    }
   },
   "viewer": {
     "empty": "No published records yet.",

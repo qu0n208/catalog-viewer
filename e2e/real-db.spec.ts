@@ -20,6 +20,19 @@ test('definition to publish to viewer SSR through the real database', async ({
     site: { name: '実DBサイト', description: '実DB経由の閲覧です。', searchInflow: true },
     permissions: { editorScope: 'all' },
     recordTypes: {
+      child: {
+        label: 'レビュー',
+        fields: [
+          {
+            id: 'title',
+            label: '題名',
+            type: 'string',
+            required: true,
+            visibleToViewer: true,
+            order: 0,
+          },
+        ],
+      },
       parent: {
         label: '店舗',
         fields: [
@@ -76,6 +89,29 @@ test('definition to publish to viewer SSR through the real database', async ({
   expect(detail.status()).toBe(200)
   expect(detail.headers()['cache-control']).toContain('no-store')
   expect(await detail.text()).toContain('実DBの店')
+
+  // Child: published while the parent is published shows inside the
+  // parent detail and at its own URL; unpublishing the parent hides it.
+  const childCreated = await request.post('/api/records', {
+    headers: adminHeaders,
+    data: {
+      recordType: 'child',
+      parentId: record.id,
+      values: { title: '実DBレビュー' },
+    },
+  })
+  expect(childCreated.status()).toBe(201)
+  const child = (await childCreated.json()) as { id: string }
+  expect((await request.get(`/records/${child.id}`)).status()).toBe(404)
+  const childPublished = await request.post(`/api/records/${child.id}/publish`, {
+    headers: adminHeaders,
+  })
+  expect(childPublished.ok()).toBeTruthy()
+  const parentHtml = await (await request.get(`/records/${record.id}`)).text()
+  expect(parentHtml).toContain('実DBレビュー')
+  const childDetail = await request.get(`/records/${child.id}`)
+  expect(childDetail.status()).toBe(200)
+  expect(await childDetail.text()).toContain('実DBの店')
 
   // Hydrated browser view reaches the same detail.
   await page.goto('/')

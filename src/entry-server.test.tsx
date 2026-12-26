@@ -5,6 +5,7 @@ import { renderViewer, viewerRoute } from './entry-server'
 const site = {
   site: { name: 'サンプルサイト', description: '説明文です。', searchInflow: true },
   parentLabel: '店舗',
+  childLabel: null,
   fields: [
     {
       id: 'name',
@@ -15,6 +16,8 @@ const site = {
       order: 0,
     },
   ],
+  parentFields: [],
+  childFields: [],
   display: {
     list: { format: 'card', fields: [] },
     detail: { fields: [] },
@@ -25,6 +28,8 @@ const site = {
 }
 const record = {
   id: 'record-1',
+  recordType: 'parent',
+  parentId: null,
   values: { name: '店A' },
   updatedAt: '2026-12-20T00:00:00.000Z',
 }
@@ -52,6 +57,8 @@ describe('viewer SSR', () => {
     const detail = await renderViewer('/records/record-1', async () => ({
       ...site,
       record,
+      children: [],
+      parent: null,
     }))
     expect(detail?.status).toBe(200)
     expect(detail?.title).toContain('店A')

@@ -8,12 +8,14 @@ import {
   recordSchema,
   type CatalogRecord,
   type RecordStatus,
+  type RecordType,
   type RecordValues,
 } from './schema'
 
 export const recordKeys = {
   all: ['records'] as const,
-  list: (status?: RecordStatus) => ['records', 'list', status ?? 'all'] as const,
+  list: (filter: { status?: RecordStatus; parentId?: string }) =>
+    ['records', 'list', filter.status ?? 'all', filter.parentId ?? ''] as const,
   detail: (id: string) => ['records', 'detail', id] as const,
 }
 
@@ -21,11 +23,19 @@ function devAdminHeaders(): Record<string, string> | undefined {
   return env.VITE_DEV_ADMIN_ENABLED ? { 'X-Dev-Admin': '1' } : undefined
 }
 
-export function useRecords(status?: RecordStatus) {
+export function useRecords(
+  filter: { status?: RecordStatus; parentId?: string } = {},
+  enabled = true,
+) {
+  const query = new URLSearchParams()
+  if (filter.status) query.set('status', filter.status)
+  if (filter.parentId) query.set('parentId', filter.parentId)
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return useQuery({
-    queryKey: recordKeys.list(status),
+    queryKey: recordKeys.list(filter),
+    enabled,
     queryFn: ({ signal }) =>
-      apiFetch(`/records${status ? `?status=${status}` : ''}`, recordListSchema, {
+      apiFetch(`/records${suffix}`, recordListSchema, {
         signal,
         headers: devAdminHeaders(),
       }),
@@ -47,14 +57,23 @@ export function useRecord(id: string) {
 export function useSaveRecord() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { id?: string; values: RecordValues }) =>
+    mutationFn: (input: {
+      id?: string
+      values: RecordValues
+      recordType?: RecordType
+      parentId?: string | null
+    }) =>
       apiFetch(
         input.id ? `/records/${encodeURIComponent(input.id)}` : '/records',
         recordSchema,
         {
           method: input.id ? 'PUT' : 'POST',
           headers: devAdminHeaders(),
-          body: JSON.stringify({ values: input.values }),
+          body: JSON.stringify({
+            values: input.values,
+            recordType: input.recordType,
+            parentId: input.parentId,
+          }),
         },
       ),
     onSuccess: (saved: CatalogRecord) => {
