@@ -1,6 +1,5 @@
 import { lazy } from 'react'
 
-export const HomePage = lazy(() => import('@/pages/home'))
 export const AboutPage = lazy(() => import('@/pages/about'))
 export const NotFoundPage = lazy(() => import('@/pages/not-found'))
 export const ItemListPage = lazy(() => import('@/pages/items/list'))

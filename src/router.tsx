@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import type { RouteObject } from 'react-router'
 
 import { Layout } from '@/components/layout'
 import { LoadingFallback } from '@/components/loading-fallback'
@@ -7,7 +7,6 @@ import { RequireAuth } from '@/features/auth/auth'
 import {
   AboutPage,
   DefinitionPage,
-  HomePage,
   ItemDetailPage,
   ItemListPage,
   ItemNewPage,
@@ -17,6 +16,7 @@ import {
   RecordListPage,
   RecordNewPage,
 } from '@/pages/lazy-pages'
+import { PublicDetailPage, PublicListPage } from '@/pages/public/records'
 
 function withSuspense(element: React.ReactNode) {
   return <Suspense fallback={<LoadingFallback />}>{element}</Suspense>
@@ -27,7 +27,8 @@ function withSuspense(element: React.ReactNode) {
 // pathname, so both mounts share every page component.
 function pageRoutes(): RouteObject[] {
   return [
-    { index: true, element: withSuspense(<HomePage />) },
+    { index: true, element: <PublicListPage /> },
+    { path: 'records/:id', element: <PublicDetailPage /> },
     { path: 'about', element: withSuspense(<AboutPage />) },
     { path: 'items', element: withSuspense(<ItemListPage />) },
     { path: 'login', element: withSuspense(<LoginPage />) },
@@ -52,5 +53,3 @@ export const routes: RouteObject[] = [
     children: [...pageRoutes(), { path: 'en', children: pageRoutes() }],
   },
 ]
-
-export const router = createBrowserRouter(routes)

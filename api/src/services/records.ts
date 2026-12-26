@@ -19,6 +19,7 @@ export type RecordResult =
   | { kind: 'ok'; record: StoredRecord }
   | { kind: 'forbidden' }
   | { kind: 'not_found' }
+  | { kind: 'conflict' }
   | { kind: 'invalid'; issues: RecordValidationIssue[] }
 
 /**
@@ -34,9 +35,12 @@ function requireActor(actor: Actor | null): actor is Actor {
 async function validate(
   deps: RecordDependencies,
   values: RecordValues,
+  requireRequired = false,
 ): Promise<RecordValidationIssue[]> {
   const definition = await getDefinition(deps)
-  return validateRecordValues(definition.document.recordTypes.parent.fields, values)
+  return validateRecordValues(definition.document.recordTypes.parent.fields, values, {
+    requireRequired,
+  })
 }
 
 export async function createRecord(
@@ -62,9 +66,49 @@ export async function updateRecord(
   values: RecordValues,
 ): Promise<RecordResult> {
   if (!requireActor(actor)) return { kind: 'forbidden' }
-  const issues = await validate(deps, values)
+  const existing = await deps.records.getById(id)
+  if (!existing) return { kind: 'not_found' }
+  // Published records reflect edits immediately, so an edit must not
+  // empty a required field; drafts may stay incomplete.
+  const issues = await validate(deps, values, existing.status === 'published')
   if (issues.length > 0) return { kind: 'invalid', issues }
   const record = await deps.records.update(id, values)
+  return record ? { kind: 'ok', record } : { kind: 'not_found' }
+}
+
+export type RecordStatusAction = 'publish' | 'unpublish' | 'delete'
+
+const nextStatus: Record<RecordStatusAction, RecordStatus> = {
+  publish: 'published',
+  unpublish: 'unpublished',
+  delete: 'deleted',
+}
+
+/**
+ * Publication-state transitions. Publishing re-validates the stored
+ * values against the latest definition including required fields, so
+ * a definition change cannot let stale values go public. Deleted
+ * records cannot be published or unpublished here; recovery belongs
+ * to the history feature.
+ */
+export async function changeRecordStatus(
+  deps: RecordDependencies,
+  actor: Actor | null,
+  id: string,
+  action: RecordStatusAction,
+): Promise<RecordResult> {
+  if (!requireActor(actor)) return { kind: 'forbidden' }
+  const existing = await deps.records.getById(id)
+  if (!existing) return { kind: 'not_found' }
+  if (existing.status === 'deleted' && action !== 'delete') return { kind: 'conflict' }
+  if (action === 'unpublish' && existing.status !== 'published') {
+    return { kind: 'conflict' }
+  }
+  if (action === 'publish') {
+    const issues = await validate(deps, existing.values, true)
+    if (issues.length > 0) return { kind: 'invalid', issues }
+  }
+  const record = await deps.records.updateStatus(id, nextStatus[action])
   return record ? { kind: 'ok', record } : { kind: 'not_found' }
 }
 

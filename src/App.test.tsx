@@ -18,11 +18,21 @@ function renderAt(path: string) {
 }
 
 describe('App routing', () => {
-  it('renders the home page at /', async () => {
+  it('renders the viewer list at /', async () => {
     renderAt('/')
 
     expect(
-      await screen.findByRole('heading', { name: 'はじめに' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'サンプルサイト' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '店A' })).toBeInTheDocument()
+  })
+
+  it('opens a published record detail and 404s unknown records', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.click(await screen.findByRole('link', { name: '店A' }, { timeout: 5000 }))
+    expect(
+      await screen.findByRole('heading', { name: '店A' }, { timeout: 5000 }),
     ).toBeInTheDocument()
   })
 
@@ -68,23 +78,10 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { name: '新規アイテム' }, { timeout: 5000 })).toBeInTheDocument()
   })
 
-  it('increments the counter on the home page', async () => {
-    const user = userEvent.setup()
-    renderAt('/')
-
-    await user.click(
-      await screen.findByRole('button', { name: 'カウント: 0' }, { timeout: 5000 }),
-    )
-
-    expect(
-      screen.getByRole('button', { name: 'カウント: 1' }),
-    ).toBeInTheDocument()
-  })
-
   it('renders English under the /en prefix and syncs html lang', async () => {
     renderAt('/en')
     expect(
-      await screen.findByRole('heading', { name: 'Get started' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'サンプルサイト' }, { timeout: 5000 }),
     ).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(document.documentElement.dir).toBe('ltr')

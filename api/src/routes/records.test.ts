@@ -50,6 +50,14 @@ function sampleDocument(): DefinitionDocument {
         visibleToViewer: true,
         order: 3,
       },
+      {
+        id: 'internalNote',
+        label: '内部メモ',
+        type: 'string',
+        required: false,
+        visibleToViewer: false,
+        order: 4,
+      },
     ],
   }
   return document
@@ -85,8 +93,18 @@ function createTestApp() {
       stored.set(id, updated)
       return updated
     },
-    async list(status) {
-      return [...stored.values()].filter((record) => !status || record.status === status)
+    async updateStatus(id, status) {
+      const existing = stored.get(id)
+      if (!existing) return null
+      const updated = { ...existing, status, updatedAt: new Date().toISOString() }
+      stored.set(id, updated)
+      return updated
+    },
+    async list(status, limit) {
+      const all = [...stored.values()]
+        .filter((record) => !status || record.status === status)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      return limit === undefined ? all : all.slice(0, limit)
     },
   }
   const deps: AppDependencies = {
@@ -96,7 +114,7 @@ function createTestApp() {
     records,
     auth: { devAdminEnabled: true, nodeEnv: 'test' },
   }
-  return createApp(deps)
+  return Object.assign(createApp(deps), { document })
 }
 
 const adminHeaders = { 'content-type': 'application/json', 'x-dev-admin': '1' }
@@ -171,6 +189,100 @@ describe('record routes', () => {
       const body = (await res.json()) as { issues: { fieldId: string }[] }
       expect(body.issues.length).toBeGreaterThan(0)
     }
+  })
+
+  it('publishes only after full re-validation and serves published records publicly', async () => {
+    const app = createTestApp()
+    const create = async (values: Record<string, unknown>) => {
+      const res = await app.request('/records', {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify({ values }),
+      })
+      return (await res.json()) as StoredRecord
+    }
+    const incomplete = await create({ score: 2 })
+    const rejected = await app.request(`/records/${incomplete.id}/publish`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+    expect(rejected.status).toBe(400)
+    const rejectedBody = (await rejected.json()) as {
+      issues: { fieldId: string; code: string }[]
+    }
+    expect(rejectedBody.issues).toContainEqual(
+      expect.objectContaining({ fieldId: 'name', code: 'required' }),
+    )
+
+    const outOfRange = await create({ name: '店C', score: 5 })
+    // Definition narrows after saving: publishing re-validates range.
+    const scoreField = app.document.recordTypes.parent.fields.find(
+      (field) => field.id === 'score',
+    )
+    if (scoreField) scoreField.max = 4
+    const rangeRejected = await app.request(`/records/${outOfRange.id}/publish`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+    expect(rangeRejected.status).toBe(400)
+    const rangeBody = (await rangeRejected.json()) as {
+      issues: { fieldId: string; code: string }[]
+    }
+    expect(rangeBody.issues).toContainEqual(
+      expect.objectContaining({ fieldId: 'score', code: 'out_of_range' }),
+    )
+    if (scoreField) scoreField.max = 5
+
+    const complete = await create({ name: '店A', score: 4.5, internalNote: 'secret' })
+    await app.request(`/records/${complete.id}/publish`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+
+    const publicList = await app.request('/public/records')
+    expect(publicList.status).toBe(200)
+    const list = (await publicList.json()) as {
+      records: { id: string; values: Record<string, unknown> }[]
+      fields: { id: string }[]
+    }
+    expect(list.records.map((record) => record.id)).toContain(complete.id)
+    expect(list.records.map((record) => record.id)).not.toContain(incomplete.id)
+    const publicComplete = list.records.find((record) => record.id === complete.id)
+    expect(publicComplete?.values).not.toHaveProperty('internalNote')
+    expect(list.fields.map((field) => field.id)).not.toContain('internalNote')
+
+    const publicDetail = await app.request(`/public/records/${complete.id}`)
+    expect(publicDetail.status).toBe(200)
+    const draftDetail = await app.request(`/public/records/${incomplete.id}`)
+    expect(draftDetail.status).toBe(404)
+
+    // Editing a published record cannot empty a required field.
+    const emptyRequired = await app.request(`/records/${complete.id}`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({ values: { score: 1 } }),
+    })
+    expect(emptyRequired.status).toBe(400)
+
+    const unpublished = await app.request(`/records/${complete.id}/unpublish`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+    expect(unpublished.status).toBe(200)
+    expect((await app.request(`/public/records/${complete.id}`)).status).toBe(404)
+
+    const deleted = await app.request(`/records/${complete.id}/delete`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+    expect(deleted.status).toBe(200)
+    await expect(deleted.json()).resolves.toMatchObject({ status: 'deleted' })
+    expect((await app.request(`/public/records/${complete.id}`)).status).toBe(404)
+    const republish = await app.request(`/records/${complete.id}/publish`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+    expect(republish.status).toBe(409)
   })
 
   it('requires authentication and returns 404 for missing records', async () => {

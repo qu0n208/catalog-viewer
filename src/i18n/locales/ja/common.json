@@ -177,6 +177,19 @@
       "published": "公開",
       "unpublished": "非公開",
       "deleted": "削除済み"
-    }
+    },
+    "publish": "公開",
+    "unpublish": "非公開にする",
+    "delete": "削除",
+    "published": "公開しました。",
+    "unpublished": "非公開にしました。",
+    "deleted": "削除しました。",
+    "publishInvalid": "必須項目など、定義と合わない値があるため公開できません。",
+    "actionFailed": "操作に失敗しました。もう一度お試しください。",
+    "deleteConfirm": "このレコードを削除しますか。"
+  },
+  "viewer": {
+    "empty": "公開されているレコードがありません。",
+    "backToList": "← 一覧へ戻る"
   }
 }

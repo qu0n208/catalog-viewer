@@ -63,3 +63,21 @@ export function useSaveRecord() {
     },
   })
 }
+
+export type RecordStatusAction = 'publish' | 'unpublish' | 'delete'
+
+export function useRecordStatusAction() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; action: RecordStatusAction }) =>
+      apiFetch(`/records/${encodeURIComponent(input.id)}/${input.action}`, recordSchema, {
+        method: 'POST',
+        headers: devAdminHeaders(),
+      }),
+    onSuccess: (saved: CatalogRecord) => {
+      queryClient.setQueryData(recordKeys.detail(saved.id), saved)
+      void queryClient.invalidateQueries({ queryKey: recordKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['public'] })
+    },
+  })
+}
