@@ -16,7 +16,8 @@
     "toggleDarkMode": "ダークモード切替",
     "language": "言語",
     "footer": "React + TypeScript + Vite で構築しています。",
-    "definition": "定義"
+    "definition": "定義",
+    "records": "レコード"
   },
   "home": {
     "title": "はじめに",
@@ -152,5 +153,30 @@
     "reload": "再読み込み",
     "invalid": "定義の内容に不備があります。項目名や選択肢などを確認してください。",
     "parentLabelRequired": "親タイプ名は必須です。"
+  },
+  "records": {
+    "title": "レコード",
+    "new": "新規レコード",
+    "newTitle": "新規レコード",
+    "editTitle": "レコード編集",
+    "status": "公開状態",
+    "empty": "該当するレコードがありません。",
+    "required": "必須",
+    "yes": "はい",
+    "no": "いいえ",
+    "tagsPlaceholder": "カンマ区切りで入力",
+    "saveDraft": "下書き保存",
+    "saving": "保存中…",
+    "saved": "下書きを保存しました。",
+    "saveFailed": "保存に失敗しました。もう一度お試しください。",
+    "invalid": "定義と合わない値があります。定義が変更されている場合は再読み込みしてください。",
+    "reload": "再読み込み",
+    "statuses": {
+      "all": "すべて",
+      "draft": "下書き",
+      "published": "公開",
+      "unpublished": "非公開",
+      "deleted": "削除済み"
+    }
   }
 }

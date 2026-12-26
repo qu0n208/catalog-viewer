@@ -1,0 +1,111 @@
+import type { RecordValues } from '../db/records.js'
+import type { FieldDefinition } from './definition-schema.js'
+
+export interface RecordValidationIssue {
+  fieldId: string
+  code: 'unknown_field' | 'invalid_type' | 'out_of_range' | 'too_long' | 'invalid_choice'
+  message: string
+}
+
+/**
+ * Validates record values against the latest parent field definitions.
+ * Unknown fields are rejected so stored data always stays within the
+ * definition; the caller should prompt a reload because the definition
+ * may have changed after the form was rendered. Required fields are
+ * not checked here: drafts may be incomplete, and required checks run
+ * at publish time. Missing or null values are allowed for every type.
+ */
+export function validateRecordValues(
+  fields: FieldDefinition[],
+  values: RecordValues,
+): RecordValidationIssue[] {
+  const issues: RecordValidationIssue[] = []
+  const byId = new Map(fields.map((field) => [field.id, field]))
+
+  for (const [fieldId, value] of Object.entries(values)) {
+    const field = byId.get(fieldId)
+    if (!field) {
+      issues.push({
+        fieldId,
+        code: 'unknown_field',
+        message: 'Field is not in the current definition. Reload and retry.',
+      })
+      continue
+    }
+    if (value === null || value === undefined) continue
+    issues.push(...validateValue(field, value))
+  }
+  return issues
+}
+
+function invalid(field: FieldDefinition, message: string): RecordValidationIssue[] {
+  return [{ fieldId: field.id, code: 'invalid_type', message }]
+}
+
+function validateValue(
+  field: FieldDefinition,
+  value: Exclude<RecordValues[string], null>,
+): RecordValidationIssue[] {
+  switch (field.type) {
+    case 'string': {
+      if (typeof value !== 'string') return invalid(field, 'Expected a string')
+      if (field.maxLength !== undefined && value.length > field.maxLength) {
+        return [
+          {
+            fieldId: field.id,
+            code: 'too_long',
+            message: `Must be at most ${field.maxLength} characters`,
+          },
+        ]
+      }
+      return []
+    }
+    case 'number': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return invalid(field, 'Expected a number')
+      }
+      const issues: RecordValidationIssue[] = []
+      if (field.min !== undefined && value < field.min) {
+        issues.push({ fieldId: field.id, code: 'out_of_range', message: `Must be at least ${field.min}` })
+      }
+      if (field.max !== undefined && value > field.max) {
+        issues.push({ fieldId: field.id, code: 'out_of_range', message: `Must be at most ${field.max}` })
+      }
+      if (field.decimalPlaces !== undefined) {
+        const factor = 10 ** field.decimalPlaces
+        if (Math.abs(value * factor - Math.round(value * factor)) > 1e-9) {
+          issues.push({
+            fieldId: field.id,
+            code: 'out_of_range',
+            message: `Must have at most ${field.decimalPlaces} decimal places`,
+          })
+        }
+      }
+      return issues
+    }
+    case 'boolean':
+      return typeof value === 'boolean' ? [] : invalid(field, 'Expected a boolean')
+    case 'choice': {
+      if (typeof value !== 'string') return invalid(field, 'Expected a choice id')
+      const ids = new Set((field.options ?? []).map((option) => option.id))
+      return ids.has(value)
+        ? []
+        : [{ fieldId: field.id, code: 'invalid_choice', message: 'Not a defined choice' }]
+    }
+    case 'datetime': {
+      if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
+        return invalid(field, 'Expected an ISO datetime string')
+      }
+      return []
+    }
+    case 'tags': {
+      if (!Array.isArray(value) || value.some((tag) => typeof tag !== 'string' || tag.trim() === '')) {
+        return invalid(field, 'Expected an array of non-empty tag strings')
+      }
+      if (value.length > 100) {
+        return [{ fieldId: field.id, code: 'out_of_range', message: 'At most 100 tags' }]
+      }
+      return []
+    }
+  }
+}

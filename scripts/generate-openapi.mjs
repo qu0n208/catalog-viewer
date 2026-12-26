@@ -5,6 +5,12 @@ const document = createOpenApiDocument({
   checkDatabase: async () => {},
   checkStorage: async () => {},
   definitions: { getLatest: async () => null, save: async () => null },
+  records: {
+    create: async () => { throw new Error('not used') },
+    getById: async () => null,
+    update: async () => null,
+    list: async () => [],
+  },
   auth: { devAdminEnabled: false, nodeEnv: 'production' },
 })
 writeFileSync('docs/api/openapi.json', `${JSON.stringify(document, null, 2)}\n`)

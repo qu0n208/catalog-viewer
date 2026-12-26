@@ -13,6 +13,9 @@ import {
   ItemNewPage,
   LoginPage,
   NotFoundPage,
+  RecordEditPage,
+  RecordListPage,
+  RecordNewPage,
 } from '@/pages/lazy-pages'
 
 function withSuspense(element: React.ReactNode) {
@@ -33,6 +36,9 @@ function pageRoutes(): RouteObject[] {
       children: [
         { path: 'items/new', element: withSuspense(<ItemNewPage />) },
         { path: 'admin/definition', element: withSuspense(<DefinitionPage />) },
+        { path: 'admin/records', element: withSuspense(<RecordListPage />) },
+        { path: 'admin/records/new', element: withSuspense(<RecordNewPage />) },
+        { path: 'admin/records/:id', element: withSuspense(<RecordEditPage />) },
       ],
     },
     { path: 'items/:id', element: withSuspense(<ItemDetailPage />) },

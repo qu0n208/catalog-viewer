@@ -22,6 +22,20 @@ const migrations: Migration[] = [
       )
     `,
   },
+  {
+    id: '0002_records',
+    sql: `
+      CREATE TABLE records (
+        id text PRIMARY KEY,
+        status text NOT NULL CHECK (status IN ('draft', 'published', 'unpublished', 'deleted')),
+        values jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_by text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX records_status_updated_at_idx ON records (status, updated_at DESC)
+    `,
+  },
 ]
 
 export async function runMigrations(pool: Pool): Promise<void> {

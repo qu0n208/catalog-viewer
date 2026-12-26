@@ -37,10 +37,10 @@
 | type | parent / child |
 | parentId | childは必須・1件のみ。parentはなし |
 | values | 項目id→値の集合（動的項目、下記3） |
-| status | draft / published / private / deleted（論理削除） |
+| status | draft / published / unpublished / deleted（論理削除） |
 | createdBy / createdAt / updatedAt | FR-EDIT-08 |
 
-公開判定は親子両方published（FR-EDIT-03）。親削除は警告・確認のうえ子も論理削除、復旧は親子まとめて（FR-EDIT-10）。物理削除は初期範囲外。
+公開判定は親子両方published（FR-EDIT-03）。保存時は最新定義で型・範囲を検証し、定義にない項目は拒否する。必須項目の検証は公開時に行い、下書きは必須未入力を許可する（FR-EDIT-02）。親削除は警告・確認のうえ子も論理削除、復旧は親子まとめて（FR-EDIT-10）。物理削除は初期範囲外。
 履歴: 保存ごとに版を残す（values・status・画像参照・parentId）。直近20版を初期値、復旧は新版として再適用（FR-EDIT-09）。
 
 ## 3. 動的項目の格納方式
