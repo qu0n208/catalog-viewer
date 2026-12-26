@@ -2,15 +2,31 @@ import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi'
 import { resolveActor, type AuthConfig } from '../services/auth.js'
 import {
   getDefinition,
+  publicDefinitionDocument,
   saveDefinition,
   type DefinitionDependencies,
 } from '../services/definition.js'
-import { definitionDocumentSchema } from '../services/definition-schema.js'
+import type { UserDependencies } from '../services/users.js'
+import {
+  definitionDocumentBaseSchema,
+  definitionDocumentSchema,
+} from '../services/definition-schema.js'
 
 const definitionResponseSchema = z
   .object({
     version: z.number().int().min(0),
-    document: definitionDocumentSchema,
+    // Unauthenticated callers receive the public variant without
+    // permission settings and non-viewer-visible fields.
+    document: definitionDocumentBaseSchema
+      .omit({ permissions: true })
+      .extend({
+        permissions: z
+          .object({
+            editorScope: z.enum(['all', 'own']),
+            deleteScope: z.enum(['all', 'own']).optional(),
+          })
+          .optional(),
+      }),
   })
   .openapi('Definition')
 
@@ -46,7 +62,7 @@ const getDefinitionRoute = createRoute({
   responses: {
     200: {
       content: { 'application/json': { schema: definitionResponseSchema } },
-      description: 'Latest metadata definition (version 0 before the first save)',
+      description: 'Latest metadata definition; unauthenticated callers get the public variant (viewer-visible fields only, no permission settings)',
     },
   },
 })
@@ -72,7 +88,11 @@ const saveDefinitionRoute = createRoute({
     },
     401: {
       content: { 'application/json': { schema: errorSchema } },
-      description: 'Administrator authentication is required',
+      description: 'Authentication is required',
+    },
+    403: {
+      content: { 'application/json': { schema: errorSchema } },
+      description: 'Administrator role is required',
     },
     409: {
       content: { 'application/json': { schema: errorSchema } },
@@ -83,17 +103,24 @@ const saveDefinitionRoute = createRoute({
 
 export function registerDefinitionRoutes(
   app: OpenAPIHono,
-  deps: DefinitionDependencies,
+  deps: DefinitionDependencies & UserDependencies,
   auth: AuthConfig,
 ): void {
   app.openapi(getDefinitionRoute, async (c) => {
     const definition = await getDefinition(deps)
+    const actor = await resolveActor(auth, deps.users, c.req.raw.headers)
+    if (!actor) {
+      return c.json(
+        { version: definition.version, document: publicDefinitionDocument(definition.document) },
+        200,
+      )
+    }
     return c.json(definition, 200)
   })
 
   app.openapi(saveDefinitionRoute, async (c) => {
     const { expectedVersion, document, confirmWarnings } = c.req.valid('json')
-    const actor = resolveActor(auth, c.req.raw.headers)
+    const actor = await resolveActor(auth, deps.users, c.req.raw.headers)
     const result = await saveDefinition(
       deps,
       actor,
@@ -101,8 +128,11 @@ export function registerDefinitionRoutes(
       document,
       confirmWarnings ?? false,
     )
+    if (result.kind === 'unauthenticated') {
+      return c.json({ message: 'Authentication is required' }, 401)
+    }
     if (result.kind === 'forbidden') {
-      return c.json({ message: 'Administrator authentication is required' }, 401)
+      return c.json({ message: 'Administrator role is required' }, 403)
     }
     if (result.kind === 'invalid') {
       return c.json(

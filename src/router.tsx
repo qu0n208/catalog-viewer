@@ -15,6 +15,7 @@ import {
   RecordEditPage,
   RecordListPage,
   RecordNewPage,
+  UsersPage,
 } from '@/pages/lazy-pages'
 import { PublicDetailPage, PublicListPage } from '@/pages/public/records'
 
@@ -40,6 +41,7 @@ function pageRoutes(): RouteObject[] {
         { path: 'admin/records', element: withSuspense(<RecordListPage />) },
         { path: 'admin/records/new', element: withSuspense(<RecordNewPage />) },
         { path: 'admin/records/:id', element: withSuspense(<RecordEditPage />) },
+        { path: 'admin/users', element: withSuspense(<UsersPage />) },
       ],
     },
     { path: 'items/:id', element: withSuspense(<ItemDetailPage />) },

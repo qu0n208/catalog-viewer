@@ -17,7 +17,8 @@
     "language": "Language",
     "footer": "Built with React + TypeScript + Vite.",
     "definition": "Definition",
-    "records": "Records"
+    "records": "Records",
+    "users": "Users"
   },
   "home": {
     "title": "Get started",
@@ -48,7 +49,7 @@
   },
   "login": {
     "title": "Sign in",
-    "description": "Mock sign-in for the template. Replace with the real provider.",
+    "description": "Sign in with the invited email address via the external IdP.",
     "name": "Name",
     "namePlaceholder": "Your name",
     "demoUser": "Demo user",
@@ -208,5 +209,24 @@
   "viewer": {
     "empty": "No published records yet.",
     "backToList": "← Back to list"
+  },
+  "users": {
+    "title": "User management",
+    "description": "Manage invitations, roles and disabling. Invitations are valid for 7 days.",
+    "email": "Email",
+    "role": "Role",
+    "invite": "Invite",
+    "enable": "Enable",
+    "disable": "Disable",
+    "error": "The operation failed.",
+    "roles": {
+      "admin": "Administrator",
+      "editor": "Editor"
+    },
+    "statuses": {
+      "invited": "Invited",
+      "active": "Active",
+      "disabled": "Disabled"
+    }
   }
 }

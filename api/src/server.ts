@@ -23,7 +23,21 @@ const app = createApp({
   checkStorage: () => checkStorageEndpoint(config.S3_ENDPOINT),
   definitions: database.definitions,
   records: database.records,
-  auth: { devAdminEnabled: config.DEV_ADMIN_ENABLED, nodeEnv: config.NODE_ENV },
+  users: database.users,
+  auth: {
+    devAdminEnabled: config.DEV_ADMIN_ENABLED,
+    nodeEnv: config.NODE_ENV,
+    initialAdminEmail: config.INITIAL_ADMIN_EMAIL,
+    oidc:
+      config.OIDC_ISSUER_URL && config.OIDC_CLIENT_ID && config.OIDC_REDIRECT_URI
+        ? {
+            issuerUrl: config.OIDC_ISSUER_URL,
+            clientId: config.OIDC_CLIENT_ID,
+            clientSecret: config.OIDC_CLIENT_SECRET,
+            redirectUri: config.OIDC_REDIRECT_URI,
+          }
+        : undefined,
+  },
 })
 
 const server = createServer(async (req, res) => {
@@ -45,7 +59,12 @@ const server = createServer(async (req, res) => {
     const response = await app.fetch(
       new Request(url, { method: req.method, headers, body: body?.length ? body : undefined }),
     )
-    res.writeHead(response.status, Object.fromEntries(response.headers))
+    const responseHeaders: Record<string, string | string[]> = Object.fromEntries(
+      response.headers,
+    )
+    const setCookies = response.headers.getSetCookie()
+    if (setCookies.length > 0) responseHeaders['set-cookie'] = setCookies
+    res.writeHead(response.status, responseHeaders)
     res.end(Buffer.from(await response.arrayBuffer()))
   } catch {
     res.writeHead(500, { 'content-type': 'application/json' })

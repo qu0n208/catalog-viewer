@@ -18,6 +18,7 @@ export interface DefinitionDependencies {
 export type SaveDefinitionResult =
   | { kind: 'saved'; version: number; document: DefinitionDocument }
   | { kind: 'conflict'; currentVersion: number }
+  | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | {
       kind: 'invalid'
@@ -41,6 +42,7 @@ export async function saveDefinition(
   document: DefinitionDocument,
   confirmWarnings = false,
 ): Promise<SaveDefinitionResult> {
+  if (!actor) return { kind: 'unauthenticated' }
   if (!requireAdmin(actor)) return { kind: 'forbidden' }
   const normalized = normalizeDocument(document)
   const current = await getDefinition(deps)
@@ -87,6 +89,39 @@ function normalizeDocument(document: DefinitionDocument): DefinitionDocument {
       ...(document.recordTypes.child
         ? { child: normalizeFields(document.recordTypes.child) }
         : {}),
+    },
+  }
+}
+
+/**
+ * Definition as unauthenticated viewers may see it: only
+ * viewer-visible fields, display references narrowed to those fields,
+ * and no permission settings. The full document requires an
+ * authenticated actor (see routes/definition.ts).
+ */
+export function publicDefinitionDocument(document: DefinitionDocument) {
+  const visible = (type: DefinitionDocument['recordTypes']['parent']) => ({
+    label: type.label,
+    fields: type.fields.filter((field) => field.visibleToViewer),
+  })
+  const parent = visible(document.recordTypes.parent)
+  const visibleIds = new Set(parent.fields.map((field) => field.id))
+  const narrow = (ids: string[]) => ids.filter((id) => visibleIds.has(id))
+  return {
+    schemaVersion: document.schemaVersion,
+    site: document.site,
+    recordTypes: {
+      parent,
+      ...(document.recordTypes.child
+        ? { child: visible(document.recordTypes.child) }
+        : {}),
+    },
+    display: {
+      list: { format: document.display.list.format, fields: narrow(document.display.list.fields) },
+      detail: { fields: narrow(document.display.detail.fields) },
+      searchFields: narrow(document.display.searchFields),
+      filterFields: narrow(document.display.filterFields),
+      sortFields: narrow(document.display.sortFields),
     },
   }
 }

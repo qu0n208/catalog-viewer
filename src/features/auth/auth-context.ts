@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
 
-export type User = { id: string; name: string }
+export type User = { id: string; name: string; role: 'admin' | 'editor'; email?: string }
 export type AuthState = {
   user: User | null
-  signIn: (name: string) => void
+  loading: boolean
+  signIn: (returnTo?: string) => void
   signOut: () => void
 }
 

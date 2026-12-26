@@ -34,6 +34,9 @@ const publicRecords = [
 ]
 
 export const handlers = [
+  http.get('*/api/auth/me', () =>
+    HttpResponse.json({ message: 'Not signed in' }, { status: 401 }),
+  ),
   http.get('*/api/public/records', () =>
     HttpResponse.json({ ...publicSite, records: publicRecords }),
   ),

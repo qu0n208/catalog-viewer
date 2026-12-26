@@ -13,6 +13,7 @@ import {
   type RecordDependencies,
   type RecordStatusAction,
 } from '../services/records.js'
+import type { UserDependencies } from '../services/users.js'
 
 const recordValueSchema = z.union([
   z.string(),
@@ -109,6 +110,10 @@ const publicDetailSchema = z
   })
   .openapi('PublicRecordDetail')
 
+const forbidden = {
+  content: { 'application/json': { schema: errorSchema } },
+  description: 'The editor scope does not allow this operation on this record',
+} as const
 const unauthorized = {
   content: { 'application/json': { schema: errorSchema } },
   description: 'Authentication is required',
@@ -136,6 +141,7 @@ const createRecordRoute = createRoute({
     201: { content: { 'application/json': { schema: recordSchema } }, description: 'Created as a draft' },
     400: invalid,
     401: unauthorized,
+    403: forbidden,
   },
 })
 
@@ -152,6 +158,7 @@ const listRecordsRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: z.object({ records: z.array(recordSchema) }) } }, description: 'Records, newest first' },
     401: unauthorized,
+    403: forbidden,
   },
 })
 
@@ -162,6 +169,7 @@ const getRecordRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: recordSchema } }, description: 'The record' },
     401: unauthorized,
+    403: forbidden,
     404: notFound,
   },
 })
@@ -177,6 +185,7 @@ const updateRecordRoute = createRoute({
     200: { content: { 'application/json': { schema: recordSchema } }, description: 'Updated' },
     400: invalid,
     401: unauthorized,
+    403: forbidden,
     404: notFound,
     409: conflict,
   },
@@ -192,6 +201,7 @@ function statusRoute(action: RecordStatusAction, description: string) {
       200: { content: { 'application/json': { schema: recordSchema } }, description },
       400: invalid,
       401: unauthorized,
+    403: forbidden,
       404: notFound,
       409: conflict,
     },
@@ -233,6 +243,7 @@ const listHistoryRoute = createRoute({
       description: 'Saved versions, newest first (latest 20)',
     },
     401: unauthorized,
+    403: forbidden,
     404: notFound,
   },
 })
@@ -252,6 +263,7 @@ const restoreVersionRoute = createRoute({
       description: 'Past version re-applied as a new version',
     },
     401: unauthorized,
+    403: forbidden,
     404: notFound,
     409: conflict,
   },
@@ -283,13 +295,14 @@ const getPublicRecordRoute = createRoute({
 
 export function registerRecordRoutes(
   app: OpenAPIHono,
-  deps: RecordDependencies,
+  deps: RecordDependencies & UserDependencies,
   auth: AuthConfig,
 ): void {
   app.openapi(createRecordRoute, async (c) => {
     const input = c.req.valid('json')
-    const result = await createRecord(deps, resolveActor(auth, c.req.raw.headers), input)
-    if (result.kind === 'forbidden') return c.json({ message: 'Authentication is required' }, 401)
+    const result = await createRecord(deps, await resolveActor(auth, deps.users, c.req.raw.headers), input)
+    if (result.kind === 'unauthenticated') return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'forbidden') return c.json({ message: 'Forbidden' }, 403)
     if (result.kind === 'invalid') return c.json({ message: 'Values do not match the current definition. Reload and retry.', issues: result.issues }, 400)
     if (result.kind !== 'ok') throw new Error('unreachable')
     return c.json(result.record, 201)
@@ -297,7 +310,7 @@ export function registerRecordRoutes(
 
   app.openapi(listRecordsRoute, async (c) => {
     const filter = c.req.valid('query')
-    const result = await listRecords(deps, resolveActor(auth, c.req.raw.headers), filter)
+    const result = await listRecords(deps, await resolveActor(auth, deps.users, c.req.raw.headers), filter)
     if (result.kind !== 'ok') {
       return c.json({ message: 'Authentication is required' }, 401)
     }
@@ -306,8 +319,9 @@ export function registerRecordRoutes(
 
   app.openapi(getRecordRoute, async (c) => {
     const { id } = c.req.valid('param')
-    const result = await getRecord(deps, resolveActor(auth, c.req.raw.headers), id)
-    if (result.kind === 'forbidden') return c.json({ message: 'Authentication is required' }, 401)
+    const result = await getRecord(deps, await resolveActor(auth, deps.users, c.req.raw.headers), id)
+    if (result.kind === 'unauthenticated') return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'forbidden') return c.json({ message: 'Forbidden' }, 403)
     if (result.kind !== 'ok') return c.json({ message: 'Record not found' }, 404)
     return c.json(result.record, 200)
   })
@@ -317,12 +331,13 @@ export function registerRecordRoutes(
     const { values, expectedVersion } = c.req.valid('json')
     const result = await updateRecord(
       deps,
-      resolveActor(auth, c.req.raw.headers),
+      await resolveActor(auth, deps.users, c.req.raw.headers),
       id,
       values,
       expectedVersion,
     )
-    if (result.kind === 'forbidden') return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'unauthenticated') return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'forbidden') return c.json({ message: 'Forbidden' }, 403)
     if (result.kind === 'invalid') return c.json({ message: 'Values do not match the current definition. Reload and retry.', issues: result.issues }, 400)
     if (result.kind === 'not_found') return c.json({ message: 'Record not found' }, 404)
     if (result.kind === 'conflict')
@@ -336,9 +351,10 @@ export function registerRecordRoutes(
 
   app.openapi(listHistoryRoute, async (c) => {
     const { id } = c.req.valid('param')
-    const result = await listRecordHistory(deps, resolveActor(auth, c.req.raw.headers), id)
-    if (result.kind === 'forbidden')
+    const result = await listRecordHistory(deps, await resolveActor(auth, deps.users, c.req.raw.headers), id)
+    if (result.kind === 'unauthenticated')
       return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'forbidden') return c.json({ message: 'Forbidden' }, 403)
     if (result.kind !== 'ok') return c.json({ message: 'Record not found' }, 404)
     return c.json({ history: result.history }, 200)
   })
@@ -347,12 +363,13 @@ export function registerRecordRoutes(
     const { id, version } = c.req.valid('param')
     const result = await restoreRecordVersion(
       deps,
-      resolveActor(auth, c.req.raw.headers),
+      await resolveActor(auth, deps.users, c.req.raw.headers),
       id,
       version,
     )
-    if (result.kind === 'forbidden')
+    if (result.kind === 'unauthenticated')
       return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'forbidden') return c.json({ message: 'Forbidden' }, 403)
     if (result.kind === 'conflict')
       return c.json(
         { message: 'This version cannot be restored in the current state' },
@@ -371,12 +388,13 @@ export function registerRecordRoutes(
       const { id } = c.req.valid('param')
       const result = await changeRecordStatus(
         deps,
-        resolveActor(auth, c.req.raw.headers),
+        await resolveActor(auth, deps.users, c.req.raw.headers),
         id,
         action,
       )
-      if (result.kind === 'forbidden')
+      if (result.kind === 'unauthenticated')
         return c.json({ message: 'Authentication is required' }, 401)
+      if (result.kind === 'forbidden') return c.json({ message: 'Forbidden' }, 403)
       if (result.kind === 'invalid')
         return c.json(
           {

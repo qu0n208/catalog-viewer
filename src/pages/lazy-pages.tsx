@@ -16,3 +16,6 @@ export const RecordNewPage = lazy(() =>
 export const RecordEditPage = lazy(() =>
   import('@/pages/admin/records').then((m) => ({ default: m.RecordEditPage })),
 )
+export const UsersPage = lazy(() =>
+  import('@/pages/admin/users').then((m) => ({ default: m.UsersPage })),
+)

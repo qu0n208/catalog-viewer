@@ -45,6 +45,62 @@
           "checks"
         ]
       },
+      "AuthError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "editor"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "invited",
+              "active",
+              "disabled"
+            ]
+          },
+          "inviteExpiresAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "status",
+          "inviteExpiresAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "Definition": {
         "type": "object",
         "properties": {
@@ -53,11 +109,545 @@
             "minimum": 0
           },
           "document": {
-            "$ref": "#/components/schemas/DefinitionDocument"
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              "site": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "default": ""
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "default": ""
+                  },
+                  "searchInflow": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              },
+              "recordTypes": {
+                "type": "object",
+                "properties": {
+                  "parent": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "choice",
+                                "datetime",
+                                "tags"
+                              ]
+                            },
+                            "required": {
+                              "type": "boolean",
+                              "default": false
+                            },
+                            "visibleToViewer": {
+                              "type": "boolean",
+                              "default": true
+                            },
+                            "order": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "default": 0
+                            },
+                            "defaultValue": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "nullable": true
+                                }
+                              ]
+                            },
+                            "maxLength": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "min": {
+                              "type": "number"
+                            },
+                            "max": {
+                              "type": "number"
+                            },
+                            "decimalPlaces": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10
+                            },
+                            "unit": {
+                              "type": "string",
+                              "maxLength": 50
+                            },
+                            "options": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label"
+                                ]
+                              },
+                              "maxItems": 200
+                            },
+                            "displayFormat": {
+                              "type": "string",
+                              "enum": [
+                                "datetime",
+                                "date"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label",
+                            "type"
+                          ]
+                        },
+                        "maxItems": 200
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "fields"
+                    ]
+                  },
+                  "child": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "choice",
+                                "datetime",
+                                "tags"
+                              ]
+                            },
+                            "required": {
+                              "type": "boolean",
+                              "default": false
+                            },
+                            "visibleToViewer": {
+                              "type": "boolean",
+                              "default": true
+                            },
+                            "order": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "default": 0
+                            },
+                            "defaultValue": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "nullable": true
+                                }
+                              ]
+                            },
+                            "maxLength": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "min": {
+                              "type": "number"
+                            },
+                            "max": {
+                              "type": "number"
+                            },
+                            "decimalPlaces": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10
+                            },
+                            "unit": {
+                              "type": "string",
+                              "maxLength": 50
+                            },
+                            "options": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label"
+                                ]
+                              },
+                              "maxItems": 200
+                            },
+                            "displayFormat": {
+                              "type": "string",
+                              "enum": [
+                                "datetime",
+                                "date"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label",
+                            "type"
+                          ]
+                        },
+                        "maxItems": 200
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "fields"
+                    ]
+                  }
+                },
+                "required": [
+                  "parent"
+                ]
+              },
+              "display": {
+                "type": "object",
+                "properties": {
+                  "list": {
+                    "type": "object",
+                    "properties": {
+                      "format": {
+                        "type": "string",
+                        "enum": [
+                          "card",
+                          "table",
+                          "map",
+                          "miniGraph",
+                          "numericBar",
+                          "tree"
+                        ],
+                        "default": "card"
+                      },
+                      "fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                        },
+                        "default": []
+                      }
+                    },
+                    "default": {
+                      "format": "card",
+                      "fields": []
+                    }
+                  },
+                  "detail": {
+                    "type": "object",
+                    "properties": {
+                      "fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                        },
+                        "default": []
+                      }
+                    },
+                    "default": {
+                      "fields": []
+                    }
+                  },
+                  "searchFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                    },
+                    "default": []
+                  },
+                  "filterFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                    },
+                    "default": []
+                  },
+                  "sortFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+                    },
+                    "default": []
+                  }
+                },
+                "default": {
+                  "list": {
+                    "format": "card",
+                    "fields": []
+                  },
+                  "detail": {
+                    "fields": []
+                  },
+                  "searchFields": [],
+                  "filterFields": [],
+                  "sortFields": []
+                }
+              },
+              "permissions": {
+                "type": "object",
+                "properties": {
+                  "editorScope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "own"
+                    ]
+                  },
+                  "deleteScope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "own"
+                    ]
+                  }
+                },
+                "required": [
+                  "editorScope"
+                ]
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "site",
+              "recordTypes"
+            ]
           }
         },
         "required": [
           "version",
+          "document"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "currentVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "prohibitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "type": "string",
+                  "enum": [
+                    "parent",
+                    "child"
+                  ]
+                },
+                "fieldId": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "affectedCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "recordType",
+                "fieldId",
+                "code",
+                "message",
+                "affectedCount"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "type": "string",
+                  "enum": [
+                    "parent",
+                    "child"
+                  ]
+                },
+                "fieldId": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "affectedCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "recordType",
+                "fieldId",
+                "code",
+                "message",
+                "affectedCount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "SaveDefinitionRequest": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "document": {
+            "$ref": "#/components/schemas/DefinitionDocument"
+          },
+          "confirmWarnings": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expectedVersion",
           "document"
         ]
       },
@@ -491,110 +1081,6 @@
           "site",
           "permissions",
           "recordTypes"
-        ]
-      },
-      "Error": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string"
-          },
-          "currentVersion": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "prohibitions": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "recordType": {
-                  "type": "string",
-                  "enum": [
-                    "parent",
-                    "child"
-                  ]
-                },
-                "fieldId": {
-                  "type": "string"
-                },
-                "code": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                },
-                "affectedCount": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "required": [
-                "recordType",
-                "fieldId",
-                "code",
-                "message",
-                "affectedCount"
-              ]
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "recordType": {
-                  "type": "string",
-                  "enum": [
-                    "parent",
-                    "child"
-                  ]
-                },
-                "fieldId": {
-                  "type": "string"
-                },
-                "code": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                },
-                "affectedCount": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "required": [
-                "recordType",
-                "fieldId",
-                "code",
-                "message",
-                "affectedCount"
-              ]
-            }
-          }
-        },
-        "required": [
-          "message"
-        ]
-      },
-      "SaveDefinitionRequest": {
-        "type": "object",
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "document": {
-            "$ref": "#/components/schemas/DefinitionDocument"
-          },
-          "confirmWarnings": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "expectedVersion",
-          "document"
         ]
       },
       "Record": {
@@ -1887,11 +2373,288 @@
         }
       }
     },
+    "/auth/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "The signed-in actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "editor"
+                      ]
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "role"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Session revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "All users and invitations (administrator only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "users": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/User"
+                      }
+                    }
+                  },
+                  "required": [
+                    "users"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator role is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/invitations": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "editor"
+                    ]
+                  }
+                },
+                "required": [
+                  "email",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator role is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invitation conflicts with the current user state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "patch": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "editor"
+                    ]
+                  },
+                  "disabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator role is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The last administrator is protected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/definition": {
       "get": {
         "responses": {
           "200": {
-            "description": "Latest metadata definition (version 0 before the first save)",
+            "description": "Latest metadata definition; unauthenticated callers get the public variant (viewer-visible fields only, no permission settings)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1935,7 +2698,17 @@
             }
           },
           "401": {
-            "description": "Administrator authentication is required",
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator role is required",
             "content": {
               "application/json": {
                 "schema": {
@@ -1992,6 +2765,16 @@
           },
           "401": {
             "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
             "content": {
               "application/json": {
                 "schema": {
@@ -2070,6 +2853,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
           }
         }
       }
@@ -2099,6 +2892,16 @@
           },
           "401": {
             "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
             "content": {
               "application/json": {
                 "schema": {
@@ -2163,6 +2966,16 @@
           },
           "401": {
             "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
             "content": {
               "application/json": {
                 "schema": {
@@ -2238,6 +3051,16 @@
               }
             }
           },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Record not found",
             "content": {
@@ -2285,6 +3108,16 @@
           },
           "401": {
             "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
             "content": {
               "application/json": {
                 "schema": {
@@ -2359,6 +3192,16 @@
               }
             }
           },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Record not found",
             "content": {
@@ -2417,6 +3260,16 @@
           },
           "401": {
             "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
             "content": {
               "application/json": {
                 "schema": {
@@ -2491,6 +3344,16 @@
               }
             }
           },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Record not found",
             "content": {
@@ -2549,6 +3412,16 @@
           },
           "401": {
             "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The editor scope does not allow this operation on this record",
             "content": {
               "application/json": {
                 "schema": {

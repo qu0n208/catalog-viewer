@@ -70,12 +70,16 @@ describe('App routing', () => {
     expect(screen.queryByRole('link', { name: 'Second item' })).not.toBeInTheDocument()
   })
 
-  it('redirects unauthenticated users from /items/new to login and back', async () => {
-    const user = userEvent.setup()
+  it('redirects unauthenticated users from /items/new to login', async () => {
     renderAt('/items/new')
-    expect(await screen.findByText('テンプレート用のモックログインです。実際のプロバイダーに置き換えてください。', {}, { timeout: 5000 })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'ログイン' }))
-    expect(await screen.findByRole('heading', { name: '新規アイテム' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        '招待されたメールアドレスで外部IdPにログインしてください。',
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ログイン' })).toBeInTheDocument()
   })
 
   it('renders English under the /en prefix and syncs html lang', async () => {
