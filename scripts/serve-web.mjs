@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
+import { resolveProxyTarget } from './proxy-target.mjs'
 
 const root = join(process.cwd(), 'dist')
 const port = Number(process.env.WEB_PORT ?? 4173)
@@ -53,7 +54,12 @@ async function sendFile(res, filePath) {
 }
 
 async function proxyApi(req, res, url) {
-  const target = new URL(url.pathname.replace(/^\/api/, '') + url.search, apiUpstream)
+  const target = resolveProxyTarget(url.pathname, url.search, apiUpstream)
+  if (target === null) {
+    res.writeHead(400, headers)
+    res.end('bad request')
+    return
+  }
   const headers = new Headers()
   for (const [name, value] of Object.entries(req.headers)) {
     if (value !== undefined && name !== 'host') {
