@@ -67,6 +67,11 @@ services:
       timeout: 5s
       retries: 12
     cap_drop: [ALL]
+    # The official image starts as root, chowns/chmods the data
+    # directory, then drops to the postgres user. cap_drop: [ALL]
+    # alone breaks that init (chmod/setuid: Operation not permitted),
+    # so re-add only the capabilities the entrypoint needs.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     security_opt: ["no-new-privileges:true"]
 
   storage:
@@ -87,6 +92,9 @@ services:
       retries: 6
       start_period: 20s
     cap_drop: [ALL]
+    # Same as db: the entrypoint chowns the data volume and su-execs
+    # to the seaweed user, which needs these capabilities.
+    cap_add: [CHOWN, SETGID, SETUID]
     security_opt: ["no-new-privileges:true"]
 
 volumes:
