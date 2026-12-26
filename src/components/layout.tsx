@@ -21,6 +21,7 @@ const navItems = [
   { to: '/', labelKey: 'layout.home' },
   { to: '/about', labelKey: 'layout.about' },
   { to: '/items', labelKey: 'layout.items' },
+  { to: '/admin/definition', labelKey: 'layout.definition' },
 ] as const
 
 // Language names are shown in their own language, not translated.

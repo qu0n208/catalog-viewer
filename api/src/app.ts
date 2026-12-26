@@ -1,10 +1,18 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
+import { registerDefinitionRoutes } from './routes/definition.js'
 import { registerHealthRoute } from './routes/health.js'
+import type { AuthConfig } from './services/auth.js'
+import type { DefinitionDependencies } from './services/definition.js'
 import type { HealthDependencies } from './services/health.js'
 
-export function createApp(deps: HealthDependencies): OpenAPIHono {
+export interface AppDependencies extends HealthDependencies, DefinitionDependencies {
+  auth: AuthConfig
+}
+
+export function createApp(deps: AppDependencies): OpenAPIHono {
   const app = new OpenAPIHono()
   registerHealthRoute(app, deps)
+  registerDefinitionRoutes(app, deps, deps.auth)
   app.doc('/openapi.json', {
     openapi: '3.0.0',
     info: { title: 'catalog-viewer API', version: '0.1.0' },
@@ -12,7 +20,7 @@ export function createApp(deps: HealthDependencies): OpenAPIHono {
   return app
 }
 
-export function createOpenApiDocument(deps: HealthDependencies): object {
+export function createOpenApiDocument(deps: AppDependencies): object {
   return createApp(deps).getOpenAPIDocument({
     openapi: '3.0.0',
     info: { title: 'catalog-viewer API', version: '0.1.0' },

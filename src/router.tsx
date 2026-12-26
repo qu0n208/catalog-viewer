@@ -6,6 +6,7 @@ import { LoadingFallback } from '@/components/loading-fallback'
 import { RequireAuth } from '@/features/auth/auth'
 import {
   AboutPage,
+  DefinitionPage,
   HomePage,
   ItemDetailPage,
   ItemListPage,
@@ -29,7 +30,10 @@ function pageRoutes(): RouteObject[] {
     { path: 'login', element: withSuspense(<LoginPage />) },
     {
       element: <RequireAuth />,
-      children: [{ path: 'items/new', element: withSuspense(<ItemNewPage />) }],
+      children: [
+        { path: 'items/new', element: withSuspense(<ItemNewPage />) },
+        { path: 'admin/definition', element: withSuspense(<DefinitionPage />) },
+      ],
     },
     { path: 'items/:id', element: withSuspense(<ItemDetailPage />) },
     { path: '*', element: withSuspense(<NotFoundPage />) },

@@ -15,6 +15,17 @@ describe('parseEnv', () => {
     const config = parseEnv(valid)
     expect(config.API_HOST).toBe('0.0.0.0')
     expect(config.API_PORT).toBe(3000)
+    expect(config.DEV_ADMIN_ENABLED).toBe(false)
+  })
+
+  it('rejects the development administrator in production', () => {
+    expect(() =>
+      parseEnv({ ...valid, NODE_ENV: 'production', DEV_ADMIN_ENABLED: 'true' }),
+    ).toThrow(/DEV_ADMIN_ENABLED/)
+    expect(
+      parseEnv({ ...valid, NODE_ENV: 'development', DEV_ADMIN_ENABLED: 'true' })
+        .DEV_ADMIN_ENABLED,
+    ).toBe(true)
   })
 
   it('fails with the names of missing variables', () => {

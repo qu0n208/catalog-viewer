@@ -5,6 +5,9 @@ import { extname, join, normalize } from 'node:path'
 const root = join(process.cwd(), 'dist')
 const port = Number(process.env.WEB_PORT ?? 4173)
 const host = process.env.WEB_HOST ?? '0.0.0.0'
+// Fixed API upstream for same-origin /api proxying in the reference
+// configuration. Never derived from request input.
+const apiUpstream = process.env.API_UPSTREAM ?? 'http://127.0.0.1:3000'
 
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -49,9 +52,40 @@ async function sendFile(res, filePath) {
   res.end(body)
 }
 
+async function proxyApi(req, res, url) {
+  const target = new URL(url.pathname.replace(/^\/api/, '') + url.search, apiUpstream)
+  const headers = new Headers()
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value !== undefined && name !== 'host') {
+      headers.set(name, Array.isArray(value) ? value.join(', ') : value)
+    }
+  }
+  const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+  const body = hasBody
+    ? await new Promise((resolve, reject) => {
+        const chunks = []
+        req.on('data', (chunk) => chunks.push(chunk))
+        req.on('end', () => resolve(Buffer.concat(chunks)))
+        req.on('error', reject)
+      })
+    : undefined
+  const response = await fetch(target, {
+    method: req.method,
+    headers,
+    body: body?.length ? body : undefined,
+  })
+  res.writeHead(response.status, Object.fromEntries(response.headers))
+  res.end(Buffer.from(await response.arrayBuffer()))
+}
+
 const server = createServer(async (req, res) => {
   try {
-    const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname)
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      await proxyApi(req, res, url)
+      return
+    }
+    const pathname = decodeURIComponent(url.pathname)
     const relative = normalize(pathname).replace(/^(\.\.[/\\])+/, '')
     const candidate = join(root, relative)
     if (candidate.startsWith(root)) {
