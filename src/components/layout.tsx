@@ -34,7 +34,7 @@ function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
   const locale = localeFromPathname(location.pathname)
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const [dark, setDark] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)

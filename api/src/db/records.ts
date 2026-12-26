@@ -18,7 +18,8 @@ export interface RecordRepository {
   create(record: { id: string; values: RecordValues; createdBy: string }): Promise<StoredRecord>
   getById(id: string): Promise<StoredRecord | null>
   update(id: string, values: RecordValues): Promise<StoredRecord | null>
-  list(status?: RecordStatus): Promise<StoredRecord[]>
+  updateStatus(id: string, status: RecordStatus): Promise<StoredRecord | null>
+  list(status?: RecordStatus, limit?: number): Promise<StoredRecord[]>
 }
 
 interface RecordRow {
@@ -69,13 +70,27 @@ export function createRecordRepository(pool: Pool): RecordRepository {
       const row = result.rows[0] as RecordRow | undefined
       return row ? toRecord(row) : null
     },
-    async list(status) {
+    async updateStatus(id, status) {
+      const result = await pool.query(
+        `UPDATE records SET status = $2, updated_at = now()
+         WHERE id = $1
+         RETURNING ${columns}`,
+        [id, status],
+      )
+      const row = result.rows[0] as RecordRow | undefined
+      return row ? toRecord(row) : null
+    },
+    async list(status, limit) {
+      const limitClause = limit !== undefined ? ' LIMIT $2' : ''
       const result = status
         ? await pool.query(
-            `SELECT ${columns} FROM records WHERE status = $1 ORDER BY updated_at DESC, id`,
-            [status],
+            `SELECT ${columns} FROM records WHERE status = $1 ORDER BY updated_at DESC, id${limitClause}`,
+            limit !== undefined ? [status, limit] : [status],
           )
-        : await pool.query(`SELECT ${columns} FROM records ORDER BY updated_at DESC, id`)
+        : await pool.query(
+            `SELECT ${columns} FROM records ORDER BY updated_at DESC, id${limit !== undefined ? ' LIMIT $1' : ''}`,
+            limit !== undefined ? [limit] : [],
+          )
       return (result.rows as RecordRow[]).map(toRecord)
     },
   }

@@ -3,7 +3,13 @@ import type { FieldDefinition } from './definition-schema.js'
 
 export interface RecordValidationIssue {
   fieldId: string
-  code: 'unknown_field' | 'invalid_type' | 'out_of_range' | 'too_long' | 'invalid_choice'
+  code:
+    | 'unknown_field'
+    | 'invalid_type'
+    | 'out_of_range'
+    | 'too_long'
+    | 'invalid_choice'
+    | 'required'
   message: string
 }
 
@@ -12,12 +18,14 @@ export interface RecordValidationIssue {
  * Unknown fields are rejected so stored data always stays within the
  * definition; the caller should prompt a reload because the definition
  * may have changed after the form was rendered. Required fields are
- * not checked here: drafts may be incomplete, and required checks run
- * at publish time. Missing or null values are allowed for every type.
+ * only checked when `requireRequired` is set (publish time and edits
+ * to published records): drafts may be incomplete. Missing or null
+ * values are otherwise allowed for every type.
  */
 export function validateRecordValues(
   fields: FieldDefinition[],
   values: RecordValues,
+  options: { requireRequired?: boolean } = {},
 ): RecordValidationIssue[] {
   const issues: RecordValidationIssue[] = []
   const byId = new Map(fields.map((field) => [field.id, field]))
@@ -34,6 +42,20 @@ export function validateRecordValues(
     }
     if (value === null || value === undefined) continue
     issues.push(...validateValue(field, value))
+  }
+  if (options.requireRequired) {
+    for (const field of fields) {
+      if (!field.required) continue
+      const value = values[field.id]
+      const empty =
+        value === null ||
+        value === undefined ||
+        (typeof value === 'string' && value.trim() === '') ||
+        (Array.isArray(value) && value.length === 0)
+      if (empty) {
+        issues.push({ fieldId: field.id, code: 'required', message: 'Required' })
+      }
+    }
   }
   return issues
 }

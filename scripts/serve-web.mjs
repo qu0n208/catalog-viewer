@@ -53,6 +53,70 @@ async function sendFile(res, filePath) {
   res.end(body)
 }
 
+// Viewer SSR: the React server bundle renders / and /records/{id}
+// (plus /en variants) so crawlers get body text and meta information.
+// Data comes from the fixed API upstream; only the record id is taken
+// from the request, encoded into a fixed path shape.
+let ssrModule = null
+async function loadSsr() {
+  if (!ssrModule) {
+    ssrModule = await import(join(process.cwd(), 'dist-ssr', 'entry-server.js'))
+  }
+  return ssrModule
+}
+
+function escapeHtml(value) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+}
+
+async function fetchPublic(apiPath) {
+  const target = new URL(apiUpstream)
+  target.pathname = apiPath
+  target.search = ''
+  const response = await fetch(target)
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`public API ${response.status}`)
+  return response.json()
+}
+
+async function serveViewer(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false
+  const { renderViewer, viewerRoute } = await loadSsr().catch(() => ({}))
+  if (!renderViewer || !viewerRoute(url.pathname)) return false
+  const result = await renderViewer(url.pathname, fetchPublic)
+  if (!result) return false
+  const template = await readFile(join(root, 'index.html'), 'utf8')
+  // JSON data block for hydration; escape so record text cannot close it.
+  const embedded = JSON.stringify(result.initialData).replaceAll('<', '\\u003c')
+  const html = template
+    .replace('<html lang="ja">', `<html lang="${result.locale}">`)
+    .replace(
+      /<title>[^<]*<\/title>/,
+      `<title>${escapeHtml(result.title)}</title>` +
+        (result.description
+          ? `<meta name="description" content="${escapeHtml(result.description)}" />`
+          : ''),
+    )
+    .replace(
+      '<div id="root"></div>',
+      `<div id="root">${result.appHtml}</div>` +
+        `<script type="application/json" id="viewer-data">${embedded}</script>`,
+    )
+  // No cache headers: publication must reflect immediately. Cache
+  // tuning is decided with the non-functional design.
+  res.writeHead(result.status, {
+    ...headers,
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+  })
+  res.end(req.method === 'HEAD' ? undefined : html)
+  return true
+}
+
 async function proxyApi(req, res, url) {
   const target = resolveProxyTarget(url.pathname, url.search, apiUpstream)
   if (target === null) {
@@ -91,6 +155,7 @@ const server = createServer(async (req, res) => {
       await proxyApi(req, res, url)
       return
     }
+    if (await serveViewer(req, res, url)) return
     const pathname = decodeURIComponent(url.pathname)
     const relative = normalize(pathname).replace(/^(\.\.[/\\])+/, '')
     const candidate = join(root, relative)

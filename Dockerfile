@@ -24,6 +24,7 @@ CMD ["node", "dist-api/server.js"]
 
 FROM runtime AS web
 COPY --from=build /app/dist ./dist
-COPY scripts/serve-web.mjs ./scripts/serve-web.mjs
+COPY --from=build /app/dist-ssr ./dist-ssr
+COPY scripts/serve-web.mjs scripts/proxy-target.mjs ./scripts/
 EXPOSE 4173
 CMD ["node", "scripts/serve-web.mjs"]

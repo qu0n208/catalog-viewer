@@ -62,7 +62,47 @@ async function expectNoSeriousViolations(page: Page, testInfo: TestInfo, label: 
   return reportLines
 }
 
+
+const publicSite = {
+  site: { name: 'サンプルサイト', description: '公開レコードの一覧です。', searchInflow: true },
+  parentLabel: '店舗',
+  fields: [
+    { id: 'name', label: '店名', type: 'string', required: true, visibleToViewer: true, order: 0 },
+  ],
+  display: {
+    list: { format: 'card', fields: [] },
+    detail: { fields: [] },
+    searchFields: [],
+    filterFields: [],
+    sortFields: [],
+  },
+}
+const publicRecord = {
+  id: 'record-1',
+  values: { name: '店A' },
+  updatedAt: '2026-12-20T00:00:00.000Z',
+}
+
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/public/records', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ ...publicSite, records: [publicRecord] }),
+    })
+  })
+  await page.route('**/api/public/records/record-1', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ ...publicSite, record: publicRecord }),
+    })
+  })
+  await page.route('**/api/public/records/draft-1', async (route) => {
+    await route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Record not found' }),
+    })
+  })
   await page.route('**/api/items?*', async (route) => {
     await route.fulfill({
       contentType: 'application/json',
@@ -96,7 +136,7 @@ const targets: { path: string; ready: (page: Page) => Promise<void> }[] = [
   {
     path: '/',
     ready: async (page) => {
-      await expect(page.getByRole('heading', { name: 'はじめに' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'サンプルサイト' })).toBeVisible()
     },
   },
   {
@@ -133,7 +173,7 @@ const targets: { path: string; ready: (page: Page) => Promise<void> }[] = [
   {
     path: '/en',
     ready: async (page) => {
-      await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'サンプルサイト' })).toBeVisible()
     },
   },
   {

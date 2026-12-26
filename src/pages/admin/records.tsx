@@ -6,9 +6,15 @@ import { QueryState } from '@/components/query-state'
 import { useToast } from '@/components/toast-context'
 import { Button } from '@/components/ui/button'
 import { useDefinition } from '@/features/definition/api'
-import { useRecord, useRecords, useSaveRecord } from '@/features/records/api'
+import {
+  useRecord,
+  useRecords,
+  useRecordStatusAction,
+  useSaveRecord,
+  type RecordStatusAction,
+} from '@/features/records/api'
 import { RecordForm } from '@/features/records/record-form'
-import type { RecordStatus, RecordValues } from '@/features/records/schema'
+import type { CatalogRecord, RecordStatus, RecordValues } from '@/features/records/schema'
 import { localeFromPathname, localizedPath } from '@/i18n/locale'
 import { ApiError } from '@/lib/api'
 
@@ -25,6 +31,68 @@ function summary(values: RecordValues): string {
     if (typeof value === 'string' && value !== '') return value
   }
   return ''
+}
+
+const actionLabels: Record<RecordStatusAction, string> = {
+  publish: 'records.publish',
+  unpublish: 'records.unpublish',
+  delete: 'records.delete',
+}
+const actionDoneLabels: Record<RecordStatusAction, string> = {
+  publish: 'records.published',
+  unpublish: 'records.unpublished',
+  delete: 'records.deleted',
+}
+
+function availableActions(status: RecordStatus): RecordStatusAction[] {
+  switch (status) {
+    case 'draft':
+    case 'unpublished':
+      return ['publish', 'delete']
+    case 'published':
+      return ['unpublish', 'delete']
+    case 'deleted':
+      return []
+  }
+}
+
+/** Publish / unpublish / delete buttons for one record. */
+function RecordStatusActions({ record }: { record: CatalogRecord }) {
+  const { t } = useTranslation()
+  const action = useRecordStatusAction()
+  const { toast } = useToast()
+  const run = async (candidate: RecordStatusAction) => {
+    if (candidate === 'delete' && !window.confirm(t('records.deleteConfirm'))) return
+    try {
+      await action.mutateAsync({ id: record.id, action: candidate })
+      toast(t(actionDoneLabels[candidate]))
+    } catch {
+      // Shown via the alert below.
+    }
+  }
+  return (
+    <span className="flex items-center gap-2">
+      {availableActions(record.status).map((candidate) => (
+        <Button
+          key={candidate}
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={action.isPending}
+          onClick={() => void run(candidate)}
+        >
+          {t(actionLabels[candidate])}
+        </Button>
+      ))}
+      {action.isError && (
+        <span role="alert" className="text-sm text-destructive">
+          {action.error instanceof ApiError && action.error.status === 400
+            ? t('records.publishInvalid')
+            : t('records.actionFailed')}
+        </span>
+      )}
+    </span>
+  )
 }
 
 export function RecordListPage() {
@@ -73,8 +141,11 @@ export function RecordListPage() {
                 <span className="text-sm text-muted-foreground">
                   {t(`records.statuses.${record.status}`)}
                 </span>
-                <span className="ml-auto text-sm text-muted-foreground">
-                  {new Date(record.updatedAt).toLocaleString()}
+                <span className="ml-auto flex items-center gap-4">
+                  <RecordStatusActions record={record} />
+                  <span className="text-sm text-muted-foreground">
+                    {new Date(record.updatedAt).toLocaleString()}
+                  </span>
                 </span>
               </li>
             ))}
@@ -137,13 +208,21 @@ function RecordEditor({ id }: { id?: string }) {
           id ? (
             <QueryState query={record}>
               {(recordData) => (
-                <RecordForm
+                <>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-muted-foreground">
+                      {t('records.status')}: {t(`records.statuses.${recordData.status}`)}
+                    </span>
+                    <RecordStatusActions record={recordData} />
+                  </div>
+                  <RecordForm
                   key={recordData.updatedAt}
                   fields={definitionData.document.recordTypes.parent.fields}
                   initial={recordData.values}
                   saving={saveRecord.isPending}
-                  onSave={onSave}
-                />
+                    onSave={onSave}
+                  />
+                </>
               )}
             </QueryState>
           ) : (

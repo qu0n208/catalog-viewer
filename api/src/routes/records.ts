@@ -1,11 +1,15 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi'
 import { resolveActor, type AuthConfig } from '../services/auth.js'
+import { fieldDefinitionSchema } from '../services/definition-schema.js'
+import { getPublicRecord, listPublicRecords } from '../services/public-records.js'
 import {
+  changeRecordStatus,
   createRecord,
   getRecord,
   listRecords,
   updateRecord,
   type RecordDependencies,
+  type RecordStatusAction,
 } from '../services/records.js'
 
 const recordValueSchema = z.union([
@@ -48,6 +52,42 @@ const errorSchema = z
   })
   .openapi('RecordError')
 
+const publicRecordSchema = z
+  .object({
+    id: z.string(),
+    values: recordValuesSchema,
+    updatedAt: z.string(),
+  })
+  .openapi('PublicRecord')
+
+const publicSiteSchema = {
+  site: z.object({
+    name: z.string(),
+    description: z.string(),
+    searchInflow: z.boolean(),
+  }),
+  parentLabel: z.string(),
+  fields: z.array(fieldDefinitionSchema),
+  display: z.object({
+    list: z.object({
+      format: z.enum(['card', 'table', 'map', 'miniGraph', 'numericBar', 'tree']),
+      fields: z.array(z.string()),
+    }),
+    detail: z.object({ fields: z.array(z.string()) }),
+    searchFields: z.array(z.string()),
+    filterFields: z.array(z.string()),
+    sortFields: z.array(z.string()),
+  }),
+}
+
+const publicListSchema = z
+  .object({ ...publicSiteSchema, records: z.array(publicRecordSchema) })
+  .openapi('PublicRecordList')
+
+const publicDetailSchema = z
+  .object({ ...publicSiteSchema, record: publicRecordSchema })
+  .openapi('PublicRecordDetail')
+
 const unauthorized = {
   content: { 'application/json': { schema: errorSchema } },
   description: 'Authentication is required',
@@ -59,6 +99,10 @@ const invalid = {
 const notFound = {
   content: { 'application/json': { schema: errorSchema } },
   description: 'Record not found',
+} as const
+const conflict = {
+  content: { 'application/json': { schema: errorSchema } },
+  description: 'The transition is not allowed from the current status',
 } as const
 
 const createRecordRoute = createRoute({
@@ -115,6 +159,49 @@ const updateRecordRoute = createRoute({
 })
 
 
+function statusRoute(action: RecordStatusAction, description: string) {
+  return createRoute({
+    method: 'post',
+    path: `/records/{id}/${action}`,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: { content: { 'application/json': { schema: recordSchema } }, description },
+      400: invalid,
+      401: unauthorized,
+      404: notFound,
+      409: conflict,
+    },
+  })
+}
+
+const publishRecordRoute = statusRoute('publish', 'Published after re-validation')
+const unpublishRecordRoute = statusRoute('unpublish', 'Unpublished')
+const deleteRecordRoute = statusRoute('delete', 'Logically deleted')
+
+const listPublicRecordsRoute = createRoute({
+  method: 'get',
+  path: '/public/records',
+  responses: {
+    200: {
+      content: { 'application/json': { schema: publicListSchema } },
+      description: 'Published records, newest first, capped until full paging',
+    },
+  },
+})
+
+const getPublicRecordRoute = createRoute({
+  method: 'get',
+  path: '/public/records/{id}',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: publicDetailSchema } },
+      description: 'The published record',
+    },
+    404: notFound,
+  },
+})
+
 export function registerRecordRoutes(
   app: OpenAPIHono,
   deps: RecordDependencies,
@@ -142,7 +229,7 @@ export function registerRecordRoutes(
     const { id } = c.req.valid('param')
     const result = await getRecord(deps, resolveActor(auth, c.req.raw.headers), id)
     if (result.kind === 'forbidden') return c.json({ message: 'Authentication is required' }, 401)
-    if (result.kind === 'not_found' || result.kind === 'invalid') return c.json({ message: 'Record not found' }, 404)
+    if (result.kind !== 'ok') return c.json({ message: 'Record not found' }, 404)
     return c.json(result.record, 200)
   })
 
@@ -153,6 +240,51 @@ export function registerRecordRoutes(
     if (result.kind === 'forbidden') return c.json({ message: 'Authentication is required' }, 401)
     if (result.kind === 'invalid') return c.json({ message: 'Values do not match the current definition. Reload and retry.', issues: result.issues }, 400)
     if (result.kind === 'not_found') return c.json({ message: 'Record not found' }, 404)
+    if (result.kind !== 'ok') throw new Error('unreachable')
     return c.json(result.record, 200)
+  })
+
+  const statusHandler =
+    (action: RecordStatusAction) =>
+    async (c: {
+      req: { valid: (target: 'param') => { id: string }; raw: { headers: Headers } }
+      json: (body: unknown, status: number) => Response
+    }) => {
+      const { id } = c.req.valid('param')
+      const result = await changeRecordStatus(
+        deps,
+        resolveActor(auth, c.req.raw.headers),
+        id,
+        action,
+      )
+      if (result.kind === 'forbidden')
+        return c.json({ message: 'Authentication is required' }, 401)
+      if (result.kind === 'invalid')
+        return c.json(
+          {
+            message: 'Values do not match the current definition. Reload and retry.',
+            issues: result.issues,
+          },
+          400,
+        )
+      if (result.kind === 'not_found') return c.json({ message: 'Record not found' }, 404)
+      if (result.kind === 'conflict')
+        return c.json({ message: 'Transition not allowed from the current status' }, 409)
+      return c.json(result.record, 200)
+    }
+
+  app.openapi(publishRecordRoute, statusHandler('publish') as never)
+  app.openapi(unpublishRecordRoute, statusHandler('unpublish') as never)
+  app.openapi(deleteRecordRoute, statusHandler('delete') as never)
+
+  app.openapi(listPublicRecordsRoute, async (c) => {
+    return c.json(await listPublicRecords(deps), 200)
+  })
+
+  app.openapi(getPublicRecordRoute, async (c) => {
+    const { id } = c.req.valid('param')
+    const detail = await getPublicRecord(deps, id)
+    if (!detail) return c.json({ message: 'Record not found' }, 404)
+    return c.json(detail, 200)
   })
 }

@@ -33,6 +33,7 @@ function createTestApp(repository: DefinitionRepository, devAdminEnabled = true)
       create: async () => { throw new Error('not used') },
       getById: async () => null,
       update: async () => null,
+    updateStatus: async () => null,
       list: async () => [],
     },
     auth: { devAdminEnabled, nodeEnv: 'test' },

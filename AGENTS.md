@@ -16,7 +16,8 @@ AIエージェント・人間共通の作業指針、ガードレール、完了
 
 | 目的 | コマンド |
 |---|---|
-| 型チェック＋ビルド | `npm run build`（`tsc -b && vite build`） |
+| 型チェック＋ビルド | `npm run build`（`tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr`） |
+| SSRビルド | `npm run build:ssr` |
 | Lint | `npm run lint`（oxlint） |
 | テスト | `npm test`（Vitest） |
 | カバレッジ付きテスト | `npm run test:coverage` |

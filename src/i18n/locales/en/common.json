@@ -178,6 +178,19 @@
       "published": "Published",
       "unpublished": "Unpublished",
       "deleted": "Deleted"
-    }
+    },
+    "publish": "Publish",
+    "unpublish": "Unpublish",
+    "delete": "Delete",
+    "published": "Published.",
+    "unpublished": "Unpublished.",
+    "deleted": "Deleted.",
+    "publishInvalid": "Cannot publish: some values, such as required fields, do not match the definition.",
+    "actionFailed": "The action failed. Please try again.",
+    "deleteConfirm": "Delete this record?"
+  },
+  "viewer": {
+    "empty": "No published records yet.",
+    "backToList": "← Back to list"
   }
 }
