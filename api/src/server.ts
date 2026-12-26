@@ -11,6 +11,7 @@ const app = createApp({
   checkDatabase: () => database.check(),
   checkStorage: () => checkStorageEndpoint(config.S3_ENDPOINT),
   definitions: database.definitions,
+  records: database.records,
   auth: { devAdminEnabled: config.DEV_ADMIN_ENABLED, nodeEnv: config.NODE_ENV },
 })
 

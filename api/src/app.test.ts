@@ -9,6 +9,12 @@ const okDeps = {
     getLatest: async () => null,
     save: async () => null,
   },
+  records: {
+    create: async () => { throw new Error('not used') },
+    getById: async () => null,
+    update: async () => null,
+    list: async () => [],
+  },
   auth: { devAdminEnabled: false, nodeEnv: 'test' },
 }
 
