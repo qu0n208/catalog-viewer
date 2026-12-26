@@ -6,14 +6,14 @@ based on muse_frontend_template v0.6.0
 
 ## ドキュメント
 
-- [要件定義書 v0.6](docs/requirements.md)
+- [要件定義書](docs/requirements.md)
 - [アーキテクチャ設計](docs/design/architecture.md)
 - [データモデル定義](docs/design/data-model.md)
 
 要件・設計文書の正本は本リポジトリ側です。ローカル側に複製がある場合は
 本リポジトリの内容を正とし、二重管理しません。
 
-設計決定（2026-12-26）: 可搬性契約（コンテナ／PostgreSQL互換DB／
+設計の要点: 可搬性契約（コンテナ／PostgreSQL互換DB／
 S3互換ストレージ／OIDC／環境変数）＋Docker Compose参照構成、
 APIはTypeScript + Hono、閲覧側SSR・管理画面SPA、API契約は
 リポジトリ内OpenAPIが正本、動的項目はJSONB列＋索引。詳細は
