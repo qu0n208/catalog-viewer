@@ -95,19 +95,24 @@ GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダ�
   適用してください。生成先でエージェント／IDE 設定を追加する
   場合は、フックや自動実行の有無を PR で明示してください。
 - 不審なエージェント／IDE 設定パス（`.claude/`、`.gemini/`、
-  `.cursor/`、`.continue/`、`.aider*`、`.github/` 配下の
-  ローダースクリプト、`.vscode/tasks.json` 等の自動実行設定、
-  既存 `pre-push` 以外の `.githooks/`）の存在は、
+  `.cursor/`、`.continue/`、`.codex/`、`.windsurf/`、`CLAUDE.md`、
+  `GEMINI.md`、`.cursorrules`、`.mcp.json`、`.aider*`、`.github/`
+  配下のローダースクリプト、`.github/muse-instructions.md`、
+  `.github/instructions/`、`.github/actions/`、`.vscode/` 配下の
+  自動実行設定、`.githooks/`）の存在は、大文字小文字違いも含めて
   `scripts/check-agent-config.mjs` が検知し、CI 必須チェック
   `build`（テスト経由）と `npm run check:agent-config` で
   失敗します。正当な設定を追加する例外手順は、対象ファイルと
   同じ PR で `scripts/agent-config-allowlist.json` に対象パスと
   理由を追加し、PR 概要でフック・自動実行・外部送信の有無を
-  明示することです。許可リストの差分自体がレビュー対象に
-  なります。また、`AGENTS.md`、`.github/workflows/`、
-  `.devcontainer/` 等の正当に存在するファイルの変更は、
-  PR 差分への警告（`::warning`）でレビュー確認を促します
-  （ワークフロー反映後）。
+  明示することです。既存の `.vscode/extensions.json` と
+  `.githooks/pre-push` もこの許可リスト例外で通しており、理由の
+  ないエントリやワイルドカード等の不正なパスはチェック自体が
+  失敗します。許可リストの差分自体がレビュー対象になります。
+  また、`AGENTS.md`、`.github/workflows/`、`.devcontainer/` 等の
+  正当に存在するファイルの変更は、PR 差分への警告（`::warning`）
+  でレビュー確認を促します。警告対象と存在検知対象の同期は
+  テストで担保します。
 
 ## 脆弱性診断の定期確認
 
