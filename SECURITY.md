@@ -4,21 +4,19 @@
 > receive no backports, and fixes ship in the next release. Please report
 > vulnerabilities privately via GitHub Private Vulnerability Reporting
 > (Security tab → Report a vulnerability), never in a public issue. This
-> policy covers this template repository itself; projects generated from
-> it need their own policy and settings, and fixes here do not propagate
-> to them automatically.
+> policy covers the catalog-viewer application and this repository.
 
 本書は日本語を正とします。
 
 ## 対象範囲
 
-本ポリシーは、このテンプレートリポジトリ本体を対象とします。
+本ポリシーは、catalog-viewer アプリケーションと本リポジトリを対象とします。
 
-テンプレートから生成したプロジェクトは別リポジトリであり、本ポリシーの
-対象外です。生成先では、各自のセキュリティポリシーを定め、必須チェック、
-Dependabot、Private Vulnerability Reporting などのリポジトリ設定を
-適用してください（[README の「リポジトリ設定（手動確認）」](README.md)
-を参照）。テンプレート側の修正は生成先へ自動的には伝播しません。
+本リポジトリは基盤テンプレート（`muse_frontend_template`）から生成され、
+テンプレート側の修正は同期PRで取り込みます。必須チェック、Dependabot、
+Private Vulnerability Reporting などのリポジトリ設定は本リポジトリ側で
+維持してください（[README の「リポジトリ設定（手動確認）」](README.md)
+を参照）。
 
 ## サポート対象バージョン
 
@@ -68,8 +66,8 @@ API キー等の秘密情報がこのリポジトリに混入しているのを�
 - GitHub Actions はコミット SHA で固定し、トークン権限を最小化。
 - 開発コンテナーはワークスペースのみをマウントする least privilege 構成。
 
-生成先プロジェクトでも、依存関係・開発コンテナーのベースイメージ・
-GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダー一覧を
+依存関係・開発コンテナーのベースイメージ・GitHub Actions の
+ピン留めを最新に保ち、README の本番用ヘッダー一覧を本番配信に
 適用してください。
 
 ## 開発環境の注意
@@ -91,9 +89,8 @@ GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダ�
   不審な内容が含まれている事例（AI エージェント設定汚染）が
   報告されています。身に覚えのない設定ファイルが追加された
   変更は、通常のコード変更と同じ粒度でレビューしてください。
-- テンプレートから生成したプロジェクトでも、上記をそのまま
-  適用してください。生成先でエージェント／IDE 設定を追加する
-  場合は、フックや自動実行の有無を PR で明示してください。
+- エージェント／IDE 設定を追加する場合は、フックや自動実行の
+  有無を PR で明示してください。
 - 不審なエージェント／IDE 設定パス（`.claude/`、`.gemini/`、
   `.cursor/`、`.continue/`、`.codex/`、`.windsurf/`、`CLAUDE.md`、
   `GEMINI.md`、`.cursorrules`、`.mcp.json`、`.aider*`、`.github/`
