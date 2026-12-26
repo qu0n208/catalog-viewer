@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { resolveProxyTarget } from './proxy-target.mjs'
+import { isViewerPath } from './viewer-path.mjs'
 
 const root = join(process.cwd(), 'dist')
 const port = Number(process.env.WEB_PORT ?? 4173)
@@ -85,10 +86,24 @@ async function fetchPublic(apiPath) {
 
 async function serveViewer(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
-  const { renderViewer, viewerRoute } = await loadSsr().catch(() => ({}))
-  if (!renderViewer || !viewerRoute(url.pathname)) return false
-  const result = await renderViewer(url.pathname, fetchPublic)
-  if (!result) return false
+  // Non-viewer paths (admin SPA etc.) keep the SPA fallback below.
+  if (!isViewerPath(url.pathname)) return false
+  // Viewer paths must never fall back to the SPA: a 200 there would
+  // break the rule that draft/unpublished/deleted details answer 404.
+  // An SSR load/render failure is a server error, logged for detection.
+  let result
+  try {
+    const { renderViewer } = await loadSsr()
+    result = await renderViewer(url.pathname, fetchPublic)
+  } catch {
+    result = null
+  }
+  if (!result) {
+    console.error('viewer SSR failed')
+    res.writeHead(500, { ...headers, 'cache-control': 'no-store' })
+    res.end('internal server error')
+    return true
+  }
   const template = await readFile(join(root, 'index.html'), 'utf8')
   // JSON data block for hydration; escape so record text cannot close it.
   const embedded = JSON.stringify(result.initialData).replaceAll('<', '\\u003c')
