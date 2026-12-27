@@ -13,7 +13,7 @@ function initialDocument(): DefinitionDocument {
     recordTypes: { parent: { label: '店舗', fields: [] } },
     display: {
       list: { format: 'card', fields: [] },
-      detail: { fields: [] },
+      detail: { fields: [], graph: 'bar' },
       searchFields: [],
       filterFields: [],
       sortFields: [],

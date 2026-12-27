@@ -1,7 +1,11 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi'
 import { resolveActor, type AuthConfig } from '../services/auth.js'
 import { fieldDefinitionSchema } from '../services/definition-schema.js'
-import { getPublicRecord, listPublicRecords } from '../services/public-records.js'
+import {
+  getPublicRecord,
+  getPublicSitemap,
+  listPublicRecords,
+} from '../services/public-records.js'
 import {
   changeRecordStatus,
   createRecord,
@@ -92,7 +96,10 @@ const publicSiteSchema = {
       format: z.enum(['card', 'table', 'map', 'miniGraph', 'numericBar', 'tree']),
       fields: z.array(z.string()),
     }),
-    detail: z.object({ fields: z.array(z.string()) }),
+    detail: z.object({
+      fields: z.array(z.string()),
+      graph: z.enum(['none', 'radar', 'bar', 'pie']),
+    }),
     searchFields: z.array(z.string()),
     filterFields: z.array(z.string()),
     sortFields: z.array(z.string()),
@@ -317,6 +324,25 @@ const getPublicRecordRoute = createRoute({
   },
 })
 
+const publicSitemapSchema = z
+  .object({
+    searchInflow: z.boolean(),
+    entries: z.array(z.object({ id: z.string(), updatedAt: z.string() })),
+  })
+  .openapi('PublicSitemap')
+
+const getPublicSitemapRoute = createRoute({
+  method: 'get',
+  path: '/public/sitemap',
+  responses: {
+    200: {
+      content: { 'application/json': { schema: publicSitemapSchema } },
+      description:
+        'Published record ids for the sitemap; empty when search inflow is off',
+    },
+  },
+})
+
 export function registerRecordRoutes(
   app: OpenAPIHono,
   deps: RecordDependencies & UserDependencies,
@@ -466,6 +492,10 @@ export function registerRecordRoutes(
       }),
       200,
     )
+  })
+
+  app.openapi(getPublicSitemapRoute, async (c) => {
+    return c.json(await getPublicSitemap(deps), 200)
   })
 
   app.openapi(getPublicRecordRoute, async (c) => {

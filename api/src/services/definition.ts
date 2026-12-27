@@ -118,7 +118,10 @@ export function publicDefinitionDocument(document: DefinitionDocument) {
     },
     display: {
       list: { format: document.display.list.format, fields: narrow(document.display.list.fields) },
-      detail: { fields: narrow(document.display.detail.fields) },
+      detail: {
+        fields: narrow(document.display.detail.fields),
+        graph: document.display.detail.graph ?? 'bar',
+      },
       searchFields: narrow(document.display.searchFields),
       filterFields: narrow(document.display.filterFields),
       sortFields: narrow(document.display.sortFields),

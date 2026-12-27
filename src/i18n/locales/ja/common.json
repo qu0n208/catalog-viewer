@@ -172,7 +172,14 @@
     "searchFields": "検索対象項目",
     "filterFields": "絞り込み対象項目",
     "sortFields": "並び替え対象項目",
-    "displayHint": "未選択の場合は閲覧可能な項目が対象になります。"
+    "displayHint": "未選択の場合は閲覧可能な項目が対象になります。",
+    "detailGraph": "詳細のグラフ形式",
+    "graph": {
+      "none": "なし",
+      "radar": "レーダー",
+      "bar": "棒グラフ",
+      "pie": "円グラフ"
+    }
   },
   "records": {
     "title": "レコード",
@@ -246,7 +253,9 @@
     "pagination": "ページ送り",
     "previousPage": "← 前のページ",
     "nextPage": "次のページ →",
-    "pageOf": "{{page}} / {{totalPages}} ページ（全{{total}}件）"
+    "pageOf": "{{page}} / {{totalPages}} ページ（全{{total}}件）",
+    "numericChart": "数値項目",
+    "childComparison": "子レコードの数値比較"
   },
   "users": {
     "title": "ユーザー管理",

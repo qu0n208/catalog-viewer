@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { BarChart } from '@/components/bar-chart'
+import { RecordChart } from '@/components/record-chart'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -552,6 +553,14 @@ export function PublicDetailView({ data, locale }: { data: PublicDetail; locale:
   const fields = isChild
     ? data.fields
     : displayFields(data.fields, data.display.detail.fields)
+  const graph = data.display.detail.graph ?? 'bar'
+  const chartData = fields.flatMap((field) => {
+    const value = data.record.values[field.id]
+    return field.type === 'number' && typeof value === 'number'
+      ? [{ label: field.label, value, max: field.max, unit: field.unit }]
+      : []
+  })
+  const childNumericFields = data.childFields.filter((field) => field.type === 'number')
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -562,6 +571,9 @@ export function PublicDetailView({ data, locale }: { data: PublicDetail; locale:
       </Link>
       <h1 className="text-2xl font-semibold">{headingValue(data.fields, data.record)}</h1>
       <FieldRows fields={fields} record={data.record} locale={locale} />
+      {graph !== 'none' && chartData.length > 0 && (
+        <RecordChart title={t('viewer.numericChart')} kind={graph} data={chartData} />
+      )}
       {data.parent && (
         <p className="text-sm">
           <span className="text-muted-foreground">{data.parentLabel}: </span>
@@ -589,6 +601,38 @@ export function PublicDetailView({ data, locale }: { data: PublicDetail; locale:
               </li>
             ))}
           </ul>
+          {childNumericFields.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-medium">{t('viewer.childComparison')}</h3>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">{data.childLabel}</TableHead>
+                    {childNumericFields.map((field) => (
+                      <TableHead key={field.id} scope="col">
+                        {field.label}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.children.map((child) => (
+                    <TableRow key={child.id}>
+                      <TableCell>{recordLink(child, data.childFields, locale)}</TableCell>
+                      {childNumericFields.map((field) => (
+                        <TableCell key={field.id}>
+                          {formatValue(field, child.values[field.id], locale, {
+                            yes: t('records.yes'),
+                            no: t('records.no'),
+                          })}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </section>
       )}
     </div>

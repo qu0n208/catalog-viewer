@@ -173,7 +173,14 @@
     "searchFields": "Search fields",
     "filterFields": "Filter fields",
     "sortFields": "Sort fields",
-    "displayHint": "When nothing is selected, viewer-visible fields are used."
+    "displayHint": "When nothing is selected, viewer-visible fields are used.",
+    "detailGraph": "Detail chart",
+    "graph": {
+      "none": "None",
+      "radar": "Radar",
+      "bar": "Bar",
+      "pie": "Pie"
+    }
   },
   "records": {
     "title": "Records",
@@ -247,7 +254,9 @@
     "pagination": "Pagination",
     "previousPage": "← Previous",
     "nextPage": "Next →",
-    "pageOf": "Page {{page}} of {{totalPages}} ({{total}} records)"
+    "pageOf": "Page {{page}} of {{totalPages}} ({{total}} records)",
+    "numericChart": "Numeric fields",
+    "childComparison": "Child numeric comparison"
   },
   "users": {
     "title": "User management",

@@ -81,7 +81,10 @@ function publicSite(document: DefinitionDocument): PublicSite {
     display: {
       ...document.display,
       list: { ...document.display.list, fields: onlyVisible(document.display.list.fields) },
-      detail: { fields: onlyVisible(document.display.detail.fields) },
+      detail: {
+        fields: onlyVisible(document.display.detail.fields),
+        graph: document.display.detail.graph ?? 'bar',
+      },
       searchFields: onlyVisible(document.display.searchFields),
       filterFields: onlyVisible(document.display.filterFields),
       sortFields: onlyVisible(document.display.sortFields),
@@ -325,4 +328,36 @@ export async function getPublicRecord(
     children: children.map((child) => toPublicRecord(child, site.childFields)),
     parent: null,
   }
+}
+
+export interface PublicSitemap {
+  searchInflow: boolean
+  /** Published parents, plus children whose parent is also published. */
+  entries: { id: string; updatedAt: string }[]
+}
+
+/**
+ * Sitemap source: draft, unpublished and deleted records never appear,
+ * and with search inflow off the entry list is empty so the sitemap
+ * excludes the whole site.
+ */
+export async function getPublicSitemap(deps: RecordDependencies): Promise<PublicSitemap> {
+  const definition = await getDefinition(deps)
+  if (!definition.document.site.searchInflow) {
+    return { searchInflow: false, entries: [] }
+  }
+  const parents = await deps.records.list({ status: 'published', recordType: 'parent' })
+  const parentIds = new Set(parents.map((record) => record.id))
+  const children = definition.document.recordTypes.child
+    ? await deps.records.list({ status: 'published', recordType: 'child' })
+    : []
+  const entries = [
+    ...parents,
+    ...children.filter(
+      (child) => child.parentId !== null && parentIds.has(child.parentId),
+    ),
+  ]
+    .map((record) => ({ id: record.id, updatedAt: record.updatedAt }))
+    .sort((a, b) => a.id.localeCompare(b.id))
+  return { searchInflow: true, entries }
 }

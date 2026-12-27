@@ -792,6 +792,53 @@ describe('record routes', () => {
     expect(after.values).not.toHaveProperty('genre')
     expect(after.values).toMatchObject({ name: '店A', score: 4.5 })
   })
+
+  it('serves sitemap entries for published records only, empty when inflow is off', async () => {
+    const app = createTestApp()
+    const create = async (body: Record<string, unknown>, publish: boolean) => {
+      const res = await app.request('/records', {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify(body),
+      })
+      const record = (await res.json()) as StoredRecord
+      if (publish) {
+        await app.request(`/records/${record.id}/publish`, {
+          method: 'POST',
+          headers: adminHeaders,
+        })
+      }
+      return record
+    }
+    const parent = await create({ values: { name: '店A', score: 4 } }, true)
+    const draft = await create({ values: { name: '店B', score: 3 } }, false)
+    const child = await create(
+      { values: { title: 'レビュー1' }, recordType: 'child', parentId: parent.id },
+      true,
+    )
+    const orphanChild = await create(
+      { values: { title: 'レビュー2' }, recordType: 'child', parentId: draft.id },
+      true,
+    )
+
+    const sitemap = (await (await app.request('/public/sitemap')).json()) as {
+      searchInflow: boolean
+      entries: { id: string }[]
+    }
+    expect(sitemap.searchInflow).toBe(true)
+    expect(sitemap.entries.map((entry) => entry.id).sort()).toEqual(
+      [parent.id, child.id].sort(),
+    )
+    expect(sitemap.entries.map((entry) => entry.id)).not.toContain(draft.id)
+    expect(sitemap.entries.map((entry) => entry.id)).not.toContain(orphanChild.id)
+
+    app.document.site.searchInflow = false
+    const off = (await (await app.request('/public/sitemap')).json()) as {
+      searchInflow: boolean
+      entries: { id: string }[]
+    }
+    expect(off).toEqual({ searchInflow: false, entries: [] })
+  })
 })
 
 describe('validateRecordValues', () => {

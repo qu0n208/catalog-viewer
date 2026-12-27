@@ -2,6 +2,13 @@ import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { resolveProxyTarget } from './proxy-target.mjs'
+import {
+  buildMetaTags,
+  buildRobotsTxt,
+  buildSitemapXml,
+  escapeHtml,
+  resolveOrigin,
+} from './seo.mjs'
 import { isViewerPath } from './viewer-path.mjs'
 
 const root = join(process.cwd(), 'dist')
@@ -66,14 +73,6 @@ async function loadSsr() {
   return ssrModule
 }
 
-function escapeHtml(value) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-}
-
 async function fetchPublic(apiPath) {
   // apiPath is built by the SSR module from a fixed shape plus
   // allowlisted list query parameters; only its path/query are taken,
@@ -118,7 +117,8 @@ async function serveViewer(req, res, url) {
       `<title>${escapeHtml(result.title)}</title>` +
         (result.description
           ? `<meta name="description" content="${escapeHtml(result.description)}" />`
-          : ''),
+          : '') +
+        buildMetaTags(result, resolveOrigin(process.env.PUBLIC_ORIGIN, req.headers)),
     )
     .replace(
       '<div id="root"></div>',
@@ -131,8 +131,42 @@ async function serveViewer(req, res, url) {
     ...headers,
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
+    ...(result.noindex ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
   })
   res.end(req.method === 'HEAD' ? undefined : html)
+  return true
+}
+
+// Sitemap and robots.txt follow the site search-inflow setting:
+// off means an empty sitemap, Disallow: / and noindex on viewer pages.
+async function serveSeo(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false
+  if (url.pathname !== '/sitemap.xml' && url.pathname !== '/robots.txt') return false
+  let sitemap
+  try {
+    sitemap = await fetchPublic('/public/sitemap')
+  } catch {
+    sitemap = null
+  }
+  if (!sitemap) {
+    console.error('sitemap fetch failed')
+    res.writeHead(500, { ...headers, 'cache-control': 'no-store' })
+    res.end('internal server error')
+    return true
+  }
+  const origin = resolveOrigin(process.env.PUBLIC_ORIGIN, req.headers)
+  const isSitemap = url.pathname === '/sitemap.xml'
+  const body = isSitemap
+    ? buildSitemapXml(origin, sitemap)
+    : buildRobotsTxt(origin, sitemap.searchInflow)
+  res.writeHead(200, {
+    ...headers,
+    'content-type': isSitemap
+      ? 'application/xml; charset=utf-8'
+      : 'text/plain; charset=utf-8',
+    'cache-control': 'no-store',
+  })
+  res.end(req.method === 'HEAD' ? undefined : body)
   return true
 }
 
@@ -174,6 +208,7 @@ const server = createServer(async (req, res) => {
       await proxyApi(req, res, url)
       return
     }
+    if (await serveSeo(req, res, url)) return
     if (await serveViewer(req, res, url)) return
     const pathname = decodeURIComponent(url.pathname)
     const relative = normalize(pathname).replace(/^(\.\.[/\\])+/, '')

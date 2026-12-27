@@ -79,15 +79,18 @@ export const definitionDocumentSchema = z.object({
         })
         .default({ format: 'card', fields: [] }),
       detail: z
-        .object({ fields: z.array(idSchema).default([]) })
-        .default({ fields: [] }),
+        .object({
+          fields: z.array(idSchema).default([]),
+          graph: z.enum(['none', 'radar', 'bar', 'pie']).default('bar'),
+        })
+        .default({ fields: [], graph: 'bar' }),
       searchFields: z.array(idSchema).default([]),
       filterFields: z.array(idSchema).default([]),
       sortFields: z.array(idSchema).default([]),
     })
     .default({
       list: { format: 'card', fields: [] },
-      detail: { fields: [] },
+      detail: { fields: [], graph: 'bar' },
       searchFields: [],
       filterFields: [],
       sortFields: [],
