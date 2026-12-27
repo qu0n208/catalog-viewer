@@ -17,7 +17,8 @@
     "language": "言語",
     "footer": "React + TypeScript + Vite で構築しています。",
     "definition": "定義",
-    "records": "レコード"
+    "records": "レコード",
+    "users": "ユーザー"
   },
   "home": {
     "title": "はじめに",
@@ -48,7 +49,7 @@
   },
   "login": {
     "title": "ログイン",
-    "description": "テンプレート用のモックログインです。実際のプロバイダーに置き換えてください。",
+    "description": "招待されたメールアドレスで外部IdPにログインしてください。",
     "name": "名前",
     "namePlaceholder": "あなたの名前",
     "demoUser": "デモユーザー",
@@ -207,5 +208,24 @@
   "viewer": {
     "empty": "公開されているレコードがありません。",
     "backToList": "← 一覧へ戻る"
+  },
+  "users": {
+    "title": "ユーザー管理",
+    "description": "招待・ロール・無効化を管理します。招待は7日間有効です。",
+    "email": "メールアドレス",
+    "role": "ロール",
+    "invite": "招待する",
+    "enable": "有効化",
+    "disable": "無効化",
+    "error": "操作に失敗しました。",
+    "roles": {
+      "admin": "管理者",
+      "editor": "編集者"
+    },
+    "statuses": {
+      "invited": "招待中",
+      "active": "有効",
+      "disabled": "無効化済み"
+    }
   }
 }

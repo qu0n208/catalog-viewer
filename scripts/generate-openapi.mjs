@@ -12,6 +12,7 @@ const document = createOpenApiDocument({
     updateStatus: async () => null,
     list: async () => [],
   },
+  users: new Proxy({}, { get: () => async () => null }),
   auth: { devAdminEnabled: false, nodeEnv: 'production' },
 })
 writeFileSync('docs/api/openapi.json', `${JSON.stringify(document, null, 2)}\n`)

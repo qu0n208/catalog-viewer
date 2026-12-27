@@ -28,6 +28,11 @@ services:
       # run with NODE_ENV=production and DEV_ADMIN_ENABLED=false.
       NODE_ENV: ${NODE_ENV:-development}
       DEV_ADMIN_ENABLED: ${DEV_ADMIN_ENABLED:-false}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
       API_HOST: 0.0.0.0
       API_PORT: "3000"
       DATABASE_URL: postgres://catalog:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/catalog

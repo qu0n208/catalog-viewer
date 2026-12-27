@@ -101,8 +101,7 @@ function checkFieldIds(
  * The `version` is managed by the server on save; clients send the
  * version they based their edit on as `expectedVersion` instead.
  */
-export const definitionDocumentSchema = z
-  .object({
+export const definitionDocumentBaseSchema = z.object({
     schemaVersion: z.literal(1),
     site: z.object({
       name: z.string().max(200).default(''),
@@ -145,7 +144,9 @@ export const definitionDocumentSchema = z
         filterFields: [],
         sortFields: [],
       }),
-  })
+})
+
+export const definitionDocumentSchema = definitionDocumentBaseSchema
   .superRefine((document, ctx) => {
     checkFieldIds(document.recordTypes.parent, ['recordTypes', 'parent'], ctx)
     if (document.recordTypes.child) {

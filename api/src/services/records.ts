@@ -19,19 +19,37 @@ export interface RecordDependencies extends DefinitionDependencies {
 
 export type RecordResult =
   | { kind: 'ok'; record: StoredRecord }
+  | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'not_found' }
   | { kind: 'conflict' }
   | { kind: 'invalid'; issues: RecordValidationIssue[] }
 
+type RecordOperation = 'edit' | 'delete' | 'restore'
+
 /**
- * Authorization boundary for records: an authenticated actor is
- * required. Edit-scope judgement (own records vs all records) is
- * added with the real authentication mechanism; the checks stay
- * per-operation so that split remains possible.
+ * Per-operation authorization. Administrators may do everything;
+ * editors follow the metadata editor scope (initially one setting
+ * common to edit/publish/unpublish/delete, with deleteScope reserved
+ * for a future split). History restore is administrator-only.
  */
-function requireActor(actor: Actor | null): actor is Actor {
-  return actor !== null
+async function authorize(
+  deps: RecordDependencies,
+  actor: Actor | null,
+  operation: RecordOperation,
+  record?: StoredRecord,
+): Promise<'ok' | 'unauthenticated' | 'forbidden'> {
+  if (!actor) return 'unauthenticated'
+  if (actor.role === 'admin') return 'ok'
+  if (operation === 'restore') return 'forbidden'
+  if (!record) return 'ok'
+  const definition = await getDefinition(deps)
+  const scope =
+    operation === 'delete'
+      ? (definition.document.permissions.deleteScope ??
+        definition.document.permissions.editorScope)
+      : definition.document.permissions.editorScope
+  return scope === 'all' || record.createdBy === actor.id ? 'ok' : 'forbidden'
 }
 
 async function validate(
@@ -65,7 +83,8 @@ export async function createRecord(
   actor: Actor | null,
   input: CreateRecordInput,
 ): Promise<RecordResult> {
-  if (!requireActor(actor)) return { kind: 'forbidden' }
+  const auth = await authorize(deps, actor, 'edit')
+  if (auth !== 'ok') return { kind: auth }
   const recordType = input.recordType ?? 'parent'
   const parentId = input.parentId ?? null
   // A child belongs to exactly one existing, non-deleted parent; a
@@ -100,6 +119,8 @@ export async function createRecord(
         ],
       }
     }
+    const parentAuth = await authorize(deps, actor, 'edit', parent)
+    if (parentAuth !== 'ok') return { kind: parentAuth }
   }
   const issues = await validate(deps, recordType, input.values)
   if (issues.length > 0) return { kind: 'invalid', issues }
@@ -108,7 +129,7 @@ export async function createRecord(
     recordType,
     parentId,
     values: input.values,
-    createdBy: actor.id,
+    createdBy: (actor as Actor).id,
   })
   return { kind: 'ok', record }
 }
@@ -120,9 +141,11 @@ export async function updateRecord(
   values: RecordValues,
   expectedVersion?: number,
 ): Promise<RecordResult> {
-  if (!requireActor(actor)) return { kind: 'forbidden' }
+  if (!actor) return { kind: 'unauthenticated' }
   const existing = await deps.records.getById(id)
   if (!existing) return { kind: 'not_found' }
+  const auth = await authorize(deps, actor, 'edit', existing)
+  if (auth !== 'ok') return { kind: auth }
   // Published records reflect edits immediately, so an edit must not
   // empty a required field; drafts may stay incomplete.
   const issues = await validate(
@@ -161,9 +184,16 @@ export async function changeRecordStatus(
   id: string,
   action: RecordStatusAction,
 ): Promise<RecordResult> {
-  if (!requireActor(actor)) return { kind: 'forbidden' }
+  if (!actor) return { kind: 'unauthenticated' }
   const existing = await deps.records.getById(id)
   if (!existing) return { kind: 'not_found' }
+  const auth = await authorize(
+    deps,
+    actor,
+    action === 'delete' || action === 'recover' ? 'delete' : 'edit',
+    existing,
+  )
+  if (auth !== 'ok') return { kind: auth }
   if (action === 'recover') {
     if (existing.status !== 'deleted') return { kind: 'conflict' }
     const recovered = await deps.records.recover(id, actor.id)
@@ -192,26 +222,35 @@ export async function getRecord(
   actor: Actor | null,
   id: string,
 ): Promise<RecordResult> {
-  if (!requireActor(actor)) return { kind: 'forbidden' }
+  if (!actor) return { kind: 'unauthenticated' }
   const record = await deps.records.getById(id)
-  return record ? { kind: 'ok', record } : { kind: 'not_found' }
+  if (!record) return { kind: 'not_found' }
+  const auth = await authorize(deps, actor, 'edit', record)
+  if (auth !== 'ok') return { kind: auth }
+  return { kind: 'ok', record }
 }
 
 export type ListRecordsResult =
   | { kind: 'ok'; records: StoredRecord[] }
-  | { kind: 'forbidden' }
+  | { kind: 'unauthenticated' }
 
 export async function listRecords(
   deps: RecordDependencies,
   actor: Actor | null,
   filter: { status?: RecordStatus; recordType?: RecordType; parentId?: string } = {},
 ): Promise<ListRecordsResult> {
-  if (!requireActor(actor)) return { kind: 'forbidden' }
-  return { kind: 'ok', records: await deps.records.list(filter) }
+  if (!actor) return { kind: 'unauthenticated' }
+  const records = await deps.records.list(filter)
+  if (actor.role === 'admin') return { kind: 'ok', records }
+  const definition = await getDefinition(deps)
+  return definition.document.permissions.editorScope === 'all'
+    ? { kind: 'ok', records }
+    : { kind: 'ok', records: records.filter((record) => record.createdBy === actor.id) }
 }
 
 export type RecordHistoryResult =
   | { kind: 'ok'; history: RecordHistoryEntry[] }
+  | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'not_found' }
 
@@ -220,9 +259,11 @@ export async function listRecordHistory(
   actor: Actor | null,
   id: string,
 ): Promise<RecordHistoryResult> {
-  if (!requireActor(actor)) return { kind: 'forbidden' }
+  if (!actor) return { kind: 'unauthenticated' }
   const existing = await deps.records.getById(id)
   if (!existing) return { kind: 'not_found' }
+  const auth = await authorize(deps, actor, 'edit', existing)
+  if (auth !== 'ok') return { kind: auth }
   return { kind: 'ok', history: await deps.records.listHistory(id) }
 }
 
@@ -233,9 +274,11 @@ export async function restoreRecordVersion(
   id: string,
   version: number,
 ): Promise<RecordResult> {
-  if (!requireActor(actor)) return { kind: 'forbidden' }
+  if (!actor) return { kind: 'unauthenticated' }
   const existing = await deps.records.getById(id)
   if (!existing) return { kind: 'not_found' }
+  const auth = await authorize(deps, actor, 'restore', existing)
+  if (auth !== 'ok') return { kind: auth }
   const restored = await deps.records.restoreVersion(id, version, actor.id)
   if (restored === 'conflict') return { kind: 'conflict' }
   return restored ? { kind: 'ok', record: restored } : { kind: 'not_found' }

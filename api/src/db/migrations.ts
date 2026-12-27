@@ -87,6 +87,37 @@ const migrations: Migration[] = [
       FROM records
     `,
   },
+  {
+    id: '0005_users_sessions',
+    sql: `
+      CREATE TABLE users (
+        id text PRIMARY KEY,
+        email text NOT NULL,
+        role text NOT NULL CHECK (role IN ('admin', 'editor')),
+        status text NOT NULL CHECK (status IN ('invited', 'active', 'disabled')),
+        oidc_subject text UNIQUE,
+        invite_expires_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX users_email_lower_idx ON users (lower(email));
+      CREATE TABLE sessions (
+        token_hash text PRIMARY KEY,
+        user_id text NOT NULL REFERENCES users (id),
+        expires_at timestamptz NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX sessions_user_id_idx ON sessions (user_id);
+      CREATE TABLE oidc_login_states (
+        state_hash text PRIMARY KEY,
+        nonce text NOT NULL,
+        code_verifier text NOT NULL,
+        return_to text NOT NULL,
+        expires_at timestamptz NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )
+    `,
+  },
 ]
 
 async function acquireMigrationLock(

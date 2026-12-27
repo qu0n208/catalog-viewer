@@ -134,6 +134,30 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
     }
   }
 
+  it('invites, binds and revokes user sessions', async () => {
+    const suffix = Date.now()
+    const email = `editor-${suffix}@example.test`
+    const invited = await database.users.upsertInvitation({
+      id: `test-user-${suffix}`,
+      email,
+      role: 'editor',
+      inviteExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+    })
+    expect(invited.status).toBe('invited')
+    const bound = await database.users.bindSubject(invited.id, `sub-${suffix}`)
+    expect(bound?.status).toBe('active')
+    await database.users.createSession(
+      `hash-${suffix}`,
+      invited.id,
+      new Date(Date.now() + 60_000).toISOString(),
+    )
+    await expect(database.users.getSessionUser(`hash-${suffix}`)).resolves.toMatchObject({
+      email,
+    })
+    await database.users.deleteSessionsForUser(invited.id)
+    await expect(database.users.getSessionUser(`hash-${suffix}`)).resolves.toBeNull()
+  })
+
   it('serializes concurrent migration runs without double-applying', async () => {
     await withMigrationSchema(async (pool, schema) => {
       const other = new Pool({
@@ -153,6 +177,7 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
         '0002_records',
         '0003_record_parent_child',
         '0004_record_history',
+        '0005_users_sessions',
       ])
     })
   })

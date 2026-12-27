@@ -28,6 +28,22 @@ describe('parseEnv', () => {
     ).toBe(true)
   })
 
+  it('requires OIDC settings all-or-none and treats empty as unset', () => {
+    expect(parseEnv({ ...valid, OIDC_ISSUER_URL: '' }).OIDC_ISSUER_URL).toBeUndefined()
+    expect(() =>
+      parseEnv({ ...valid, OIDC_ISSUER_URL: 'https://idp.example.test' }),
+    ).toThrow(/OIDC_CLIENT_ID/)
+    expect(
+      parseEnv({
+        ...valid,
+        OIDC_ISSUER_URL: 'https://idp.example.test',
+        OIDC_CLIENT_ID: 'client',
+        OIDC_REDIRECT_URI: 'https://example.test/api/auth/callback',
+        INITIAL_ADMIN_EMAIL: 'boss@example.test',
+      }).INITIAL_ADMIN_EMAIL,
+    ).toBe('boss@example.test')
+  })
+
   it('fails with the names of missing variables', () => {
     expect(() => parseEnv({})).toThrow(/DATABASE_URL/)
     expect(() => parseEnv({})).toThrow(/S3_SECRET_ACCESS_KEY/)

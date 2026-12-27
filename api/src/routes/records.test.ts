@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createMemoryUserRepository } from './memory-users.test-helper.js'
 import { createApp, type AppDependencies } from '../app.js'
 import type { DefinitionRepository } from '../db/definitions.js'
 import type {
@@ -292,7 +293,8 @@ function createTestApp() {
     checkStorage: async () => {},
     definitions,
     records,
-    auth: { devAdminEnabled: true, nodeEnv: 'test' },
+    users: createMemoryUserRepository(),
+  auth: { devAdminEnabled: true, nodeEnv: 'test' },
   }
   return Object.assign(createApp(deps), { document })
 }

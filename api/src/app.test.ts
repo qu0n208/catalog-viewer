@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createMemoryUserRepository } from './routes/memory-users.test-helper.js'
 import { describe, expect, it } from 'vitest'
 import { createApp, createOpenApiDocument } from './app.js'
 
@@ -21,6 +22,7 @@ const okDeps = {
     recover: async () => null,
     rewriteValues: async () => {},
   },
+  users: createMemoryUserRepository(),
   auth: { devAdminEnabled: false, nodeEnv: 'test' },
 }
 
