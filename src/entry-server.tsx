@@ -4,6 +4,7 @@ import { renderToString } from 'react-dom/server'
 import { initReactI18next } from 'react-i18next'
 
 import App from './App'
+import { publicListParams } from './features/public/api'
 import { headingValue } from './features/public/format'
 import {
   publicDetailSchema,
@@ -27,7 +28,7 @@ const catalogs = { ja: jaCatalog, en: enCatalog }
 
 /** Viewer paths rendered by SSR; everything else stays an SPA route. */
 export function viewerRoute(pathname: string): { kind: 'list' } | { kind: 'detail'; id: string } | null {
-  const bare = stripLocalePrefix(pathname)
+  const bare = stripLocalePrefix(pathname.split('?')[0] ?? pathname)
   if (bare === '/') return { kind: 'list' }
   const match = /^\/records\/([^/]+)$/.exec(bare)
   if (match?.[1]) return { kind: 'detail', id: decodeURIComponent(match[1]) }
@@ -72,10 +73,15 @@ export async function renderViewer(
 ): Promise<ViewerRenderResult | null> {
   const route = viewerRoute(pathname)
   if (!route) return null
-  const locale = localeFromPathname(pathname)
+  const locale = localeFromPathname(pathname.split('?')[0] ?? pathname)
 
   if (route.kind === 'list') {
-    const data = publicListSchema.parse(await fetchPublic('/public/records'))
+    const params = publicListParams(
+      new URLSearchParams(pathname.split('?')[1] ?? ''),
+    ).toString()
+    const data = publicListSchema.parse(
+      await fetchPublic(`/public/records${params ? `?${params}` : ''}`),
+    )
     const initialData: ViewerInitialData = { kind: 'list', data }
     return {
       status: 200,

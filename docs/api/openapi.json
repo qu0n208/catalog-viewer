@@ -172,7 +172,8 @@
                                 "choice",
                                 "datetime",
                                 "tags",
-                                "image"
+                                "image",
+                                "location"
                               ]
                             },
                             "required": {
@@ -314,7 +315,8 @@
                                 "choice",
                                 "datetime",
                                 "tags",
-                                "image"
+                                "image",
+                                "location"
                               ]
                             },
                             "required": {
@@ -747,7 +749,8 @@
                             "choice",
                             "datetime",
                             "tags",
-                            "image"
+                            "image",
+                            "location"
                           ]
                         },
                         "required": {
@@ -889,7 +892,8 @@
                             "choice",
                             "datetime",
                             "tags",
-                            "image"
+                            "image",
+                            "location"
                           ]
                         },
                         "required": {
@@ -1171,6 +1175,21 @@
                   }
                 },
                 {
+                  "type": "object",
+                  "properties": {
+                    "latitude": {
+                      "type": "number"
+                    },
+                    "longitude": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "latitude",
+                    "longitude"
+                  ]
+                },
+                {
                   "nullable": true
                 }
               ]
@@ -1276,6 +1295,21 @@
                   }
                 },
                 {
+                  "type": "object",
+                  "properties": {
+                    "latitude": {
+                      "type": "number"
+                    },
+                    "longitude": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "latitude",
+                    "longitude"
+                  ]
+                },
+                {
                   "nullable": true
                 }
               ]
@@ -1369,6 +1403,21 @@
                   }
                 },
                 {
+                  "type": "object",
+                  "properties": {
+                    "latitude": {
+                      "type": "number"
+                    },
+                    "longitude": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "latitude",
+                    "longitude"
+                  ]
+                },
+                {
                   "nullable": true
                 }
               ]
@@ -1446,7 +1495,8 @@
                     "choice",
                     "datetime",
                     "tags",
-                    "image"
+                    "image",
+                    "location"
                   ]
                 },
                 "required": {
@@ -1573,7 +1623,8 @@
                     "choice",
                     "datetime",
                     "tags",
-                    "image"
+                    "image",
+                    "location"
                   ]
                 },
                 "required": {
@@ -1700,7 +1751,8 @@
                     "choice",
                     "datetime",
                     "tags",
-                    "image"
+                    "image",
+                    "location"
                   ]
                 },
                 "required": {
@@ -1877,6 +1929,24 @@
             "items": {
               "$ref": "#/components/schemas/PublicRecord"
             }
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRecord"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -1887,7 +1957,11 @@
           "parentFields",
           "childFields",
           "display",
-          "records"
+          "records",
+          "children",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "PublicRecord": {
@@ -1943,6 +2017,21 @@
                       "alt"
                     ]
                   }
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "latitude": {
+                      "type": "number"
+                    },
+                    "longitude": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "latitude",
+                    "longitude"
+                  ]
                 },
                 {
                   "nullable": true
@@ -2016,7 +2105,8 @@
                     "choice",
                     "datetime",
                     "tags",
-                    "image"
+                    "image",
+                    "location"
                   ]
                 },
                 "required": {
@@ -2143,7 +2233,8 @@
                     "choice",
                     "datetime",
                     "tags",
-                    "image"
+                    "image",
+                    "location"
                   ]
                 },
                 "required": {
@@ -2270,7 +2361,8 @@
                     "choice",
                     "datetime",
                     "tags",
-                    "image"
+                    "image",
+                    "location"
                   ]
                 },
                 "required": {
@@ -3617,9 +3709,82 @@
     },
     "/public/records": {
       "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "maxItems": 50
+                }
+              ]
+            },
+            "required": false,
+            "name": "filter",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "required": false,
+            "name": "order",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Published records, newest first, capped until full paging",
+            "description": "Published parent records with keyword search, AND filters, sorting (empty values last) and paging",
             "content": {
               "application/json": {
                 "schema": {

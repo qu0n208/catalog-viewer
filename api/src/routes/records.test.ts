@@ -56,6 +56,14 @@ function sampleDocument(): DefinitionDocument {
         order: 3,
       },
       {
+        id: 'place',
+        label: '位置',
+        type: 'location',
+        required: false,
+        visibleToViewer: true,
+        order: 5,
+      },
+      {
         id: 'internalNote',
         label: '内部メモ',
         type: 'string',
@@ -359,6 +367,8 @@ describe('record routes', () => {
       { score: 1.25 },
       { genre: 'ramen' },
       { tags: [''] },
+      { name: '店X', place: { latitude: 91, longitude: 0 } },
+      { name: '店X', place: { latitude: 35, longitude: 181 } },
       { unknown: 'value' },
     ]
     for (const values of cases) {
@@ -467,6 +477,86 @@ describe('record routes', () => {
     expect(republish.status).toBe(409)
   })
 
+
+  it('searches, filters (AND), sorts with empties last, and pages the public list', async () => {
+    const app = createTestApp()
+    const publish = async (values: Record<string, unknown>) => {
+      const res = await app.request('/records', {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify({ values }),
+      })
+      const record = (await res.json()) as StoredRecord
+      await app.request(`/records/${record.id}/publish`, {
+        method: 'POST',
+        headers: adminHeaders,
+      })
+      return record
+    }
+    const a = await publish({
+      name: 'カレー店A',
+      score: 4.5,
+      genre: 'curry',
+      tags: ['駅近'],
+      place: { latitude: 35.0, longitude: 135.7 },
+    })
+    const b = await publish({ name: 'カレー店B', score: 3, genre: 'curry', tags: ['辛い'] })
+    const c = await publish({ name: '麺店C', genre: 'curry', tags: ['駅近'] })
+    const names = async (path: string) => {
+      const res = await app.request(path)
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as {
+        records: { id: string; values: Record<string, unknown> }[]
+        total: number
+        page: number
+        pageSize: number
+      }
+      return body
+    }
+
+    // Keyword search hits name and tags by default.
+    expect((await names('/public/records?q=駅近')).records.map((r) => r.id).sort()).toEqual(
+      [a.id, c.id].sort(),
+    )
+    // Configured search fields restrict the target.
+    app.document.display.searchFields = ['name']
+    expect((await names('/public/records?q=駅近')).total).toBe(0)
+    app.document.display.searchFields = []
+
+    // Filters combine with AND; numeric ranges use min..max.
+    expect(
+      (await names('/public/records?filter=genre:curry&filter=score:4..5')).records.map(
+        (r) => r.id,
+      ),
+    ).toEqual([a.id])
+    // Per-field parameters (viewer form shape) work too.
+    expect((await names('/public/records?f_score=..3.5')).records.map((r) => r.id)).toEqual([
+      b.id,
+    ])
+    // Non-visible fields cannot be filtered on.
+    expect((await names('/public/records?filter=internalNote:x')).total).toBe(3)
+
+    // Sorting puts empty values last in both directions.
+    expect(
+      (await names('/public/records?sort=score&order=asc')).records.map((r) => r.id),
+    ).toEqual([b.id, a.id, c.id])
+    expect(
+      (await names('/public/records?sort=score&order=desc')).records.map((r) => r.id),
+    ).toEqual([a.id, b.id, c.id])
+
+    // Paging reports the total and returns the requested slice.
+    const page2 = await names('/public/records?sort=score&order=asc&page=2&pageSize=2')
+    expect(page2.total).toBe(3)
+    expect(page2.page).toBe(2)
+    expect(page2.records.map((r) => r.id)).toEqual([c.id])
+
+    // Location values round-trip to the viewer.
+    const all = await names('/public/records')
+    expect(all.records.find((r) => r.id === a.id)?.values.place).toEqual({
+      latitude: 35.0,
+      longitude: 135.7,
+    })
+  })
 
   it('child records need a parent and are public only with a published parent', async () => {
     const app = createTestApp()

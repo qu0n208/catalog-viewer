@@ -118,6 +118,15 @@ const migrations: Migration[] = [
       )
     `,
   },
+  {
+    id: '0006_record_search_indexes',
+    sql: `
+      CREATE INDEX records_public_list_idx
+        ON records (status, record_type, updated_at DESC);
+      CREATE INDEX records_values_gin_idx
+        ON records USING gin (values jsonb_path_ops)
+    `,
+  },
 ]
 
 async function acquireMigrationLock(

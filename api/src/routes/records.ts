@@ -21,6 +21,7 @@ const recordValueSchema = z.union([
   z.boolean(),
   z.array(z.string()),
   z.array(z.object({ key: z.string(), alt: z.string() })),
+  z.object({ latitude: z.number(), longitude: z.number() }),
   z.null(),
 ])
 
@@ -99,7 +100,14 @@ const publicSiteSchema = {
 }
 
 const publicListSchema = z
-  .object({ ...publicSiteSchema, records: z.array(publicRecordSchema) })
+  .object({
+    ...publicSiteSchema,
+    records: z.array(publicRecordSchema),
+    children: z.array(publicRecordSchema),
+    total: z.number().int().min(0),
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+  })
   .openapi('PublicRecordList')
 
 const publicDetailSchema = z
@@ -273,10 +281,25 @@ const restoreVersionRoute = createRoute({
 const listPublicRecordsRoute = createRoute({
   method: 'get',
   path: '/public/records',
+  request: {
+    query: z.object({
+      q: z.string().max(200).optional(),
+      // Repeatable `fieldId:value` entries, combined with AND.
+      // Numeric fields also accept `fieldId:min..max`.
+      // Per-field `f_<fieldId>=value` parameters are accepted as well
+      // (the viewer form uses them); they are read from the raw URL.
+      filter: z.union([z.string().max(500), z.array(z.string().max(500)).max(50)]).optional(),
+      sort: z.string().max(64).optional(),
+      order: z.enum(['asc', 'desc']).optional(),
+      page: z.coerce.number().int().min(1).max(10000).optional(),
+      pageSize: z.coerce.number().int().min(1).max(100).optional(),
+    }),
+  },
   responses: {
     200: {
       content: { 'application/json': { schema: publicListSchema } },
-      description: 'Published records, newest first, capped until full paging',
+      description:
+        'Published parent records with keyword search, AND filters, sorting (empty values last) and paging',
     },
   },
 })
@@ -416,7 +439,33 @@ export function registerRecordRoutes(
   app.openapi(recoverRecordRoute, statusHandler('recover') as never)
 
   app.openapi(listPublicRecordsRoute, async (c) => {
-    return c.json(await listPublicRecords(deps), 200)
+    const query = c.req.valid('query')
+    const filters: { fieldId: string; value: string }[] = []
+    const entries = query.filter === undefined ? [] : [query.filter].flat()
+    for (const entry of entries) {
+      const separator = entry.indexOf(':')
+      if (separator <= 0) continue
+      filters.push({
+        fieldId: entry.slice(0, separator),
+        value: entry.slice(separator + 1),
+      })
+    }
+    for (const [key, value] of new URL(c.req.url).searchParams) {
+      if (key.startsWith('f_') && value !== '') {
+        filters.push({ fieldId: key.slice(2), value })
+      }
+    }
+    return c.json(
+      await listPublicRecords(deps, {
+        q: query.q,
+        filters,
+        sort: query.sort,
+        order: query.order,
+        page: query.page,
+        pageSize: query.pageSize,
+      }),
+      200,
+    )
   })
 
   app.openapi(getPublicRecordRoute, async (c) => {

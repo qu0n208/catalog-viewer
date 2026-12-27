@@ -75,9 +75,13 @@ function escapeHtml(value) {
 }
 
 async function fetchPublic(apiPath) {
+  // apiPath is built by the SSR module from a fixed shape plus
+  // allowlisted list query parameters; only its path/query are taken,
+  // never a host.
+  const parsed = new URL(apiPath, 'http://placeholder.invalid')
   const target = new URL(apiUpstream)
-  target.pathname = apiPath
-  target.search = ''
+  target.pathname = parsed.pathname
+  target.search = parsed.search
   const response = await fetch(target)
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`public API ${response.status}`)
@@ -94,7 +98,7 @@ async function serveViewer(req, res, url) {
   let result
   try {
     const { renderViewer } = await loadSsr()
-    result = await renderViewer(url.pathname, fetchPublic)
+    result = await renderViewer(url.pathname + url.search, fetchPublic)
   } catch {
     result = null
   }

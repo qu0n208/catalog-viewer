@@ -322,7 +322,23 @@ export function DefinitionForm({ initial, onSave, saving = false }: DefinitionFo
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    const parsed = definitionDocumentSchema.safeParse(document)
+    // Drop display references to fields removed in this edit session,
+    // otherwise the save would fail on an unknown reference the form
+    // no longer shows a checkbox for.
+    const parentFieldIds = new Set(document.recordTypes.parent.fields.map((f) => f.id))
+    const keep = (ids: string[]) => ids.filter((id) => parentFieldIds.has(id))
+    const pruned: DefinitionDocument = {
+      ...document,
+      display: {
+        ...document.display,
+        list: { ...document.display.list, fields: keep(document.display.list.fields) },
+        detail: { fields: keep(document.display.detail.fields) },
+        searchFields: keep(document.display.searchFields),
+        filterFields: keep(document.display.filterFields),
+        sortFields: keep(document.display.sortFields),
+      },
+    }
+    const parsed = definitionDocumentSchema.safeParse(pruned)
     if (!parsed.success) {
       const parentIssue = parsed.error.issues.find(
         (issue) => issue.path.join('.') === 'recordTypes.parent.label',
@@ -451,6 +467,81 @@ export function DefinitionForm({ initial, onSave, saving = false }: DefinitionFo
           </Button>
         </div>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('definition.display')}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="list-format">{t('definition.listFormat')}</Label>
+            <select
+              id="list-format"
+              className="h-9 w-64 rounded-md border bg-transparent px-2 text-sm"
+              value={document.display.list.format}
+              onChange={(e) =>
+                setDocument({
+                  ...document,
+                  display: {
+                    ...document.display,
+                    list: {
+                      ...document.display.list,
+                      format: e.target.value as DefinitionDocument['display']['list']['format'],
+                    },
+                  },
+                })
+              }
+            >
+              {(['card', 'table', 'map', 'miniGraph', 'numericBar', 'tree'] as const).map(
+                (format) => (
+                  <option key={format} value={format}>
+                    {t(`definition.format.${format}`)}
+                  </option>
+                ),
+              )}
+            </select>
+          </div>
+          <p className="text-sm text-muted-foreground">{t('definition.displayHint')}</p>
+          {(
+            [
+              ['listFields', t('definition.listFields'), document.display.list.fields],
+              ['searchFields', t('definition.searchFields'), document.display.searchFields],
+              ['filterFields', t('definition.filterFields'), document.display.filterFields],
+              ['sortFields', t('definition.sortFields'), document.display.sortFields],
+            ] as const
+          ).map(([key, label, selected]) => (
+            <fieldset key={key} className="flex flex-col gap-2">
+              <legend className="text-sm font-medium">{label}</legend>
+              <div className="flex flex-wrap gap-3">
+                {document.recordTypes.parent.fields.map((field) => (
+                  <label key={field.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(field.id)}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? [...selected, field.id]
+                          : selected.filter((id) => id !== field.id)
+                        setDocument({
+                          ...document,
+                          display:
+                            key === 'listFields'
+                              ? {
+                                  ...document.display,
+                                  list: { ...document.display.list, fields: next },
+                                }
+                              : { ...document.display, [key]: next },
+                        })
+                      }}
+                    />
+                    {field.label || field.id}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </CardContent>
+      </Card>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">

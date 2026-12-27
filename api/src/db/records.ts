@@ -3,7 +3,16 @@ import type { Pool, PoolClient } from 'pg'
 export type RecordStatus = 'draft' | 'published' | 'unpublished' | 'deleted'
 export type RecordType = 'parent' | 'child'
 export interface ImageReference { key: string; alt: string }
-export type RecordValue = string | number | boolean | string[] | ImageReference[] | null
+/** Representative point for a location field (WGS84 degrees). */
+export interface LocationValue { latitude: number; longitude: number }
+export type RecordValue =
+  | string
+  | number
+  | boolean
+  | string[]
+  | ImageReference[]
+  | LocationValue
+  | null
 export type RecordValues = Record<string, RecordValue>
 
 /** History versions kept per record (initial value; see FR-EDIT-09). */

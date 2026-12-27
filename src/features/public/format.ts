@@ -59,6 +59,10 @@ export function formatValue(
             timeStyle: 'medium',
           }).format(date)
     }
+    case 'location':
+      return typeof value === 'object' && !Array.isArray(value)
+        ? `${value.latitude}, ${value.longitude}`
+        : ''
     case 'tags':
       return Array.isArray(value) ? value.join(', ') : ''
     default:

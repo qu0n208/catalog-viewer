@@ -1,4 +1,4 @@
-import { useLocation, useParams } from 'react-router'
+import { useLocation, useParams, useSearchParams } from 'react-router'
 
 import { QueryState } from '@/components/query-state'
 import { usePublicRecord, usePublicRecords } from '@/features/public/api'
@@ -10,13 +10,16 @@ import NotFoundPage from '@/pages/not-found'
 export function PublicListPage() {
   const location = useLocation()
   const locale = localeFromPathname(location.pathname)
+  const [searchParams] = useSearchParams()
   const initial = useViewerInitialData()
   const initialList = initial?.kind === 'list' ? initial.data : null
-  const query = usePublicRecords(initialList === null)
-  if (initialList) return <PublicListView data={initialList} locale={locale} />
+  const query = usePublicRecords(initialList === null, searchParams)
+  if (initialList) {
+    return <PublicListView data={initialList} locale={locale} search={searchParams} />
+  }
   return (
     <QueryState query={query}>
-      {(data) => <PublicListView data={data} locale={locale} />}
+      {(data) => <PublicListView data={data} locale={locale} search={searchParams} />}
     </QueryState>
   )
 }
