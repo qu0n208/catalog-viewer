@@ -117,7 +117,7 @@ API キー等の秘密情報がこのリポジトリに混入しているのを�
 
 | 診断 | 頻度 | 対象 | 失敗時の見え方 |
 |---|---|---|---|
-| Dependabot | 週次（月曜）＋セキュリティ更新は随時 | npm・Docker・GitHub Actions | 更新PR／Securityタブのアラート |
+| Dependabot | 週次（月曜）＋セキュリティ更新は随時 | npm・Docker（開発コンテナー／アプリイメージ）・Docker Compose・GitHub Actions | 更新PR／Securityタブのアラート |
 | CI（`npm audit --audit-level=high` 含む） | PR・push・週次（月曜 03:17 UTC） | 依存パッケージ | 必須チェック `build` の失敗 |
 | OSV-Scanner（`.github/workflows/security-scan.yml`） | 週次（月曜 03:47 UTC） | `package-lock.json`（OSVデータベース） | ワークフロー失敗＋SecurityタブのSARIFアラート |
 | Trivy（同上） | 週次（月曜 03:47 UTC） | 開発コンテナーイメージ（Debianパッケージ含む） | ワークフロー失敗＋SecurityタブのSARIFアラート |
@@ -126,6 +126,22 @@ API キー等の秘密情報がこのリポジトリに混入しているのを�
 OSV-Scanner は Dependabot／`npm audit`（GitHub Advisory Database）と
 独立した第二の診断源です。Trivy は HIGH／CRITICAL かつ修正版がある
 脆弱性で失敗し、修正版がないものは Security タブに表示のみ残ります。
+
+### Trivy ベースライン（既知の赤の件数監視）
+
+開発コンテナーイメージ（`node:26.15.1-bookworm-slim`、digest固定）では、
+npm 同梱 `tar` 7.5.22 の HIGH 脆弱性 **22件**（CRITICAL 0件）が既知です。
+全件解消には上流が `tar` 8.0.2 以降を同梱する必要があり、現時点では
+上流対応待ちです。検知を例外ファイル等で止めて正常に見せる対応はせず、
+Security Scan は赤いまま、件数と内容の差分で新規を捉えます。
+
+- ベースライン: HIGH 22件 / CRITICAL 0件（対象は npm 同梱 `tar` 7.5.22）
+- 報告・対応の契機: 件数が22件と異なる、新規CVEが現れる、重大度が
+  上がる、修正版（`tar` 8.0.2 以降を同梱したイメージ）が公開される
+- 再評価: 2027-01-20、または上流修正の公開時のいずれか早い方
+- ベースラインと一致する失敗だけでは新規対応を起票しません。未確認
+  （スキャン結果を読めない等）は「変化なし」と扱わず、未確認として
+  報告します
 
 ### 気づく仕組み（通知）
 
