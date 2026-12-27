@@ -8,6 +8,7 @@ export const fieldTypeSchema = z.enum([
   'datetime',
   'tags',
   'image',
+  'location',
 ])
 
 const idSchema = z

@@ -13,6 +13,7 @@ export const fieldTypeSchema = z.enum([
   'datetime',
   'tags',
   'image',
+  'location',
 ])
 export type FieldType = z.infer<typeof fieldTypeSchema>
 

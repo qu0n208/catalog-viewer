@@ -6,6 +6,7 @@ export const recordValueSchema = z.union([
   z.boolean(),
   z.array(z.string()),
   z.array(z.object({ key: z.string(), alt: z.string() })),
+  z.object({ latitude: z.number(), longitude: z.number() }),
   z.null(),
 ])
 export type RecordValue = z.infer<typeof recordValueSchema>
@@ -18,6 +19,25 @@ export function isImageKey(key: string): boolean {
   return imageKeyPattern.test(key)
 }
 export type RecordValues = Record<string, RecordValue>
+export interface LocationValue {
+  latitude: number
+  longitude: number
+}
+export function isLocationValue(value: RecordValue | undefined): value is LocationValue {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'latitude' in value &&
+    'longitude' in value &&
+    Number.isFinite(value.latitude) &&
+    Number.isFinite(value.longitude) &&
+    value.latitude >= -90 &&
+    value.latitude <= 90 &&
+    value.longitude >= -180 &&
+    value.longitude <= 180
+  )
+}
 
 export const recordStatusSchema = z.enum(['draft', 'published', 'unpublished', 'deleted'])
 export type RecordStatus = z.infer<typeof recordStatusSchema>

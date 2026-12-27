@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import type { FieldDefinition } from '@/features/definition/schema'
 
 import { uploadImage } from './api'
-import { isImageKey, type RecordValue, type RecordValues } from './schema'
+import { isImageKey, isLocationValue, type RecordValue, type RecordValues } from './schema'
 
 interface ImageReference { key: string; alt: string }
 
@@ -25,7 +25,13 @@ function toFormState(fields: FieldDefinition[], values: RecordValues): FormState
   const state: FormState = {}
   for (const field of fields) {
     const value = values[field.id]
-    if (value === null || value === undefined) {
+    if (field.type === 'location') {
+      state[`${field.id}:latitude`] = isLocationValue(value) ? String(value.latitude) : ''
+      state[`${field.id}:longitude`] = isLocationValue(value)
+        ? String(value.longitude)
+        : ''
+      state[field.id] = ''
+    } else if (value === null || value === undefined) {
       state[field.id] = ''
     } else if (Array.isArray(value)) {
       state[field.id] = value.join(', ')
@@ -48,6 +54,23 @@ function toValues(
     if (field.type === 'image') {
       const refs = images[field.id] ?? []
       values[field.id] = refs.length > 0 ? refs : null
+      continue
+    }
+    if (field.type === 'location') {
+      const latitudeRaw = (state[`${field.id}:latitude`] ?? '').trim()
+      const longitudeRaw = (state[`${field.id}:longitude`] ?? '').trim()
+      if (latitudeRaw === '' && longitudeRaw === '') {
+        values[field.id] = null
+      } else {
+        const latitude = Number(latitudeRaw)
+        const longitude = Number(longitudeRaw)
+        // Out-of-range or incomplete input is sent as-is in shape so the
+        // API validation reports it instead of silently dropping it.
+        values[field.id] = {
+          latitude: Number.isFinite(latitude) ? latitude : Number.NaN,
+          longitude: Number.isFinite(longitude) ? longitude : Number.NaN,
+        }
+      }
       continue
     }
     const raw = (state[field.id] ?? '').trim()
@@ -125,7 +148,24 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
               {field.required ? ` (${t('records.required')})` : ''}
               {field.unit ? ` [${field.unit}]` : ''}
             </Label>
-            {field.type === 'image' ? (
+            {field.type === 'location' ? (
+              <div className="flex flex-wrap gap-3">
+                {(['latitude', 'longitude'] as const).map((axis) => (
+                  <div key={axis} className="flex w-40 flex-col gap-1">
+                    <Label htmlFor={`${inputId}-${axis}`}>{t(`records.${axis}`)}</Label>
+                    <Input
+                      id={`${inputId}-${axis}`}
+                      type="number"
+                      step="any"
+                      min={axis === 'latitude' ? -90 : -180}
+                      max={axis === 'latitude' ? 90 : 180}
+                      value={state[`${field.id}:${axis}`] ?? ''}
+                      onChange={(event) => set(`${field.id}:${axis}`, event.target.value)}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : field.type === 'image' ? (
               <div className="flex flex-col gap-2">
                 {(images[field.id] ?? []).map((image, index) => (
                   <div key={image.key} className="flex items-center gap-2">

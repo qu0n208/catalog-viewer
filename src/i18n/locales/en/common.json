@@ -127,7 +127,9 @@
       "boolean": "Boolean",
       "choice": "Choice",
       "datetime": "Date/time",
-      "tags": "Tags"
+      "tags": "Tags",
+      "image": "Image",
+      "location": "Location"
     },
     "required": "Required",
     "visibleToViewer": "Visible to viewers",
@@ -156,7 +158,22 @@
     "invalid": "The definition is invalid. Check field labels, options, and other entries.",
     "parentLabelRequired": "Parent type name is required.",
     "changeProhibited": "This definition change is not allowed for the existing records.",
-    "changeWarning": "This definition change loses existing values. Continue? Deleted values do not come back even if the definition is restored from history."
+    "changeWarning": "This definition change loses existing values. Continue? Deleted values do not come back even if the definition is restored from history.",
+    "display": "Display definition",
+    "listFormat": "List format",
+    "format": {
+      "card": "Card",
+      "table": "Table",
+      "map": "Map",
+      "miniGraph": "Card with mini graph",
+      "numericBar": "Numeric bars",
+      "tree": "Tree view"
+    },
+    "listFields": "Fields shown in the list",
+    "searchFields": "Search fields",
+    "filterFields": "Filter fields",
+    "sortFields": "Sort fields",
+    "displayHint": "When nothing is selected, viewer-visible fields are used."
   },
   "records": {
     "title": "Records",
@@ -207,11 +224,30 @@
     "historyVersion": "Version {{version}}",
     "restoreVersion": "Restore this version",
     "restored": "Past version applied as a new version.",
-    "conflict": "Updated by another save. Reload and edit again."
+    "conflict": "Updated by another save. Reload and edit again.",
+    "latitude": "Latitude",
+    "longitude": "Longitude"
   },
   "viewer": {
     "empty": "No published records yet.",
-    "backToList": "← Back to list"
+    "backToList": "← Back to list",
+    "search": "Keyword search",
+    "searchPlaceholder": "Keyword",
+    "sort": "Sort by",
+    "sortDefault": "Updated (newest first)",
+    "order": "Order",
+    "asc": "Ascending",
+    "desc": "Descending",
+    "apply": "Apply",
+    "reset": "Reset",
+    "numberFilterPlaceholder": "Value, or min..max",
+    "mapTitle": "Map",
+    "mapEmpty": "No published records have a location.",
+    "numericBarEmpty": "No numeric fields.",
+    "pagination": "Pagination",
+    "previousPage": "← Previous",
+    "nextPage": "Next →",
+    "pageOf": "Page {{page}} of {{totalPages}} ({{total}} records)"
   },
   "users": {
     "title": "User management",

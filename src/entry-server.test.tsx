@@ -69,6 +69,20 @@ describe('viewer SSR', () => {
     expect(missing?.appHtml).toContain('ページが見つかりません')
   })
 
+  it('forwards allowlisted list query parameters to the public API', async () => {
+    const seen: string[] = []
+    const result = await renderViewer('/?q=店&sort=name&order=asc&page=2&evil=1', async (path) => {
+      seen.push(path)
+      return { ...site, records: [record], children: [], total: 1, page: 2, pageSize: 20 }
+    })
+    expect(result?.status).toBe(200)
+    expect(seen[0]).toContain('/public/records?')
+    expect(seen[0]).toContain('sort=name')
+    expect(seen[0]).toContain('page=2')
+    expect(seen[0]).not.toContain('evil')
+    expect(result?.appHtml).toContain('店A')
+  })
+
   it('renders English UI under /en', async () => {
     const result = await renderViewer('/en', async () => ({ ...site, records: [] }))
     expect(result?.locale).toBe('en')

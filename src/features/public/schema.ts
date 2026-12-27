@@ -38,6 +38,10 @@ const publicSiteShape = {
 export const publicListSchema = z.object({
   ...publicSiteShape,
   records: z.array(publicRecordSchema),
+  children: z.array(publicRecordSchema).default([]),
+  total: z.number().int().min(0).default(0),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).default(20),
 })
 export type PublicList = z.infer<typeof publicListSchema>
 

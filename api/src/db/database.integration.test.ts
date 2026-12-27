@@ -178,6 +178,7 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
         '0003_record_parent_child',
         '0004_record_history',
         '0005_users_sessions',
+        '0006_record_search_indexes',
       ])
     })
   })

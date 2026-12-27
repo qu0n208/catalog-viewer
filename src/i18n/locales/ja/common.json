@@ -126,7 +126,9 @@
       "boolean": "真偽",
       "choice": "選択肢",
       "datetime": "日時",
-      "tags": "タグ"
+      "tags": "タグ",
+      "image": "画像",
+      "location": "位置情報"
     },
     "required": "必須",
     "visibleToViewer": "閲覧側に表示",
@@ -155,7 +157,22 @@
     "invalid": "定義の内容に不備があります。項目名や選択肢などを確認してください。",
     "parentLabelRequired": "親タイプ名は必須です。",
     "changeProhibited": "既存レコードのため、この定義変更はできません。",
-    "changeWarning": "この定義変更で既存の値が失われます。続行しますか。削除した値は、定義を履歴から戻しても復旧しません。"
+    "changeWarning": "この定義変更で既存の値が失われます。続行しますか。削除した値は、定義を履歴から戻しても復旧しません。",
+    "display": "表示定義",
+    "listFormat": "一覧の表示形式",
+    "format": {
+      "card": "カード",
+      "table": "表",
+      "map": "地図",
+      "miniGraph": "ミニグラフ付きカード",
+      "numericBar": "数値バー",
+      "tree": "ツリービュー"
+    },
+    "listFields": "一覧に表示する項目",
+    "searchFields": "検索対象項目",
+    "filterFields": "絞り込み対象項目",
+    "sortFields": "並び替え対象項目",
+    "displayHint": "未選択の場合は閲覧可能な項目が対象になります。"
   },
   "records": {
     "title": "レコード",
@@ -206,11 +223,30 @@
     "historyVersion": "第{{version}}版",
     "restoreVersion": "この版に戻す",
     "restored": "過去の版を新しい版として適用しました。",
-    "conflict": "他の保存で更新されています。再読み込みして編集し直してください。"
+    "conflict": "他の保存で更新されています。再読み込みして編集し直してください。",
+    "latitude": "緯度",
+    "longitude": "経度"
   },
   "viewer": {
     "empty": "公開されているレコードがありません。",
-    "backToList": "← 一覧へ戻る"
+    "backToList": "← 一覧へ戻る",
+    "search": "キーワード検索",
+    "searchPlaceholder": "キーワード",
+    "sort": "並び替え",
+    "sortDefault": "更新日時（新しい順）",
+    "order": "順序",
+    "asc": "昇順",
+    "desc": "降順",
+    "apply": "絞り込む",
+    "reset": "リセット",
+    "numberFilterPlaceholder": "値、または最小..最大",
+    "mapTitle": "地図",
+    "mapEmpty": "位置情報を持つ公開レコードがありません。",
+    "numericBarEmpty": "数値項目がありません。",
+    "pagination": "ページ送り",
+    "previousPage": "← 前のページ",
+    "nextPage": "次のページ →",
+    "pageOf": "{{page}} / {{totalPages}} ページ（全{{total}}件）"
   },
   "users": {
     "title": "ユーザー管理",

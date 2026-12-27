@@ -146,6 +146,28 @@ function validateValue(
       }
       return []
     }
+    case 'location': {
+      if (
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        !('latitude' in value) ||
+        !('longitude' in value) ||
+        typeof value.latitude !== 'number' ||
+        typeof value.longitude !== 'number' ||
+        !Number.isFinite(value.latitude) ||
+        !Number.isFinite(value.longitude) ||
+        value.latitude < -90 ||
+        value.latitude > 90 ||
+        value.longitude < -180 ||
+        value.longitude > 180
+      ) {
+        return invalid(
+          field,
+          'Expected { latitude: -90..90, longitude: -180..180 }',
+        )
+      }
+      return []
+    }
     case 'tags': {
       if (!Array.isArray(value) || value.some((tag) => typeof tag !== 'string' || tag.trim() === '')) {
         return invalid(field, 'Expected an array of non-empty tag strings')

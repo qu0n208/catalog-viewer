@@ -113,6 +113,17 @@ test('definition to publish to viewer SSR through the real database', async ({
   expect(childDetail.status()).toBe(200)
   expect(await childDetail.text()).toContain('実DBの店')
 
+  // Keyword search and paging run against the real database through SSR.
+  const searched = await (await request.get('/?q=実DBの店')).text()
+  expect(searched).toContain('実DBの店')
+  const noHit = await (await request.get('/?q=存在しない店名xyz')).text()
+  expect(noHit).toContain('公開されているレコードがありません')
+  const apiList = await request.get('/api/public/records?q=実DB&pageSize=1')
+  expect(apiList.ok()).toBeTruthy()
+  const apiBody = (await apiList.json()) as { total: number; records: unknown[] }
+  expect(apiBody.total).toBeGreaterThanOrEqual(1)
+  expect(apiBody.records).toHaveLength(1)
+
   // Hydrated browser view reaches the same detail.
   await page.goto('/')
   await expect(page.getByRole('heading', { name: '実DBサイト' })).toBeVisible()
