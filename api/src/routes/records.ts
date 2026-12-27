@@ -20,6 +20,7 @@ const recordValueSchema = z.union([
   z.number(),
   z.boolean(),
   z.array(z.string()),
+  z.array(z.object({ key: z.string(), alt: z.string() })),
   z.null(),
 ])
 

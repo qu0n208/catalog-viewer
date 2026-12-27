@@ -5,9 +5,18 @@ export const recordValueSchema = z.union([
   z.number(),
   z.boolean(),
   z.array(z.string()),
+  z.array(z.object({ key: z.string(), alt: z.string() })),
   z.null(),
 ])
 export type RecordValue = z.infer<typeof recordValueSchema>
+
+// Keep in sync with IMAGE_KEY_PATTERN in api/src/services/images.ts.
+// Record values are untrusted input, so a key is only ever placed in an
+// img src after matching this pattern.
+export const imageKeyPattern = /^img-[0-9a-f-]{36}\.(jpg|png|webp)$/
+export function isImageKey(key: string): boolean {
+  return imageKeyPattern.test(key)
+}
 export type RecordValues = Record<string, RecordValue>
 
 export const recordStatusSchema = z.enum(['draft', 'published', 'unpublished', 'deleted'])

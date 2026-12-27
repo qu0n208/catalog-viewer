@@ -171,7 +171,8 @@
                                 "boolean",
                                 "choice",
                                 "datetime",
-                                "tags"
+                                "tags",
+                                "image"
                               ]
                             },
                             "required": {
@@ -259,6 +260,11 @@
                                 "datetime",
                                 "date"
                               ]
+                            },
+                            "maxCount": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
                             }
                           },
                           "required": [
@@ -307,7 +313,8 @@
                                 "boolean",
                                 "choice",
                                 "datetime",
-                                "tags"
+                                "tags",
+                                "image"
                               ]
                             },
                             "required": {
@@ -395,6 +402,11 @@
                                 "datetime",
                                 "date"
                               ]
+                            },
+                            "maxCount": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
                             }
                           },
                           "required": [
@@ -734,7 +746,8 @@
                             "boolean",
                             "choice",
                             "datetime",
-                            "tags"
+                            "tags",
+                            "image"
                           ]
                         },
                         "required": {
@@ -822,6 +835,11 @@
                             "datetime",
                             "date"
                           ]
+                        },
+                        "maxCount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
                         }
                       },
                       "required": [
@@ -870,7 +888,8 @@
                             "boolean",
                             "choice",
                             "datetime",
-                            "tags"
+                            "tags",
+                            "image"
                           ]
                         },
                         "required": {
@@ -958,6 +977,11 @@
                             "datetime",
                             "date"
                           ]
+                        },
+                        "maxCount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
                         }
                       },
                       "required": [
@@ -1129,6 +1153,24 @@
                   }
                 },
                 {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "alt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "alt"
+                    ]
+                  }
+                },
+                {
                   "nullable": true
                 }
               ]
@@ -1216,6 +1258,24 @@
                   }
                 },
                 {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "alt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "alt"
+                    ]
+                  }
+                },
+                {
                   "nullable": true
                 }
               ]
@@ -1288,6 +1348,24 @@
                   "type": "array",
                   "items": {
                     "type": "string"
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "alt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "alt"
+                    ]
                   }
                 },
                 {
@@ -1367,7 +1445,8 @@
                     "boolean",
                     "choice",
                     "datetime",
-                    "tags"
+                    "tags",
+                    "image"
                   ]
                 },
                 "required": {
@@ -1455,6 +1534,11 @@
                     "datetime",
                     "date"
                   ]
+                },
+                "maxCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
                 }
               },
               "required": [
@@ -1488,7 +1572,8 @@
                     "boolean",
                     "choice",
                     "datetime",
-                    "tags"
+                    "tags",
+                    "image"
                   ]
                 },
                 "required": {
@@ -1576,6 +1661,11 @@
                     "datetime",
                     "date"
                   ]
+                },
+                "maxCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
                 }
               },
               "required": [
@@ -1609,7 +1699,8 @@
                     "boolean",
                     "choice",
                     "datetime",
-                    "tags"
+                    "tags",
+                    "image"
                   ]
                 },
                 "required": {
@@ -1697,6 +1788,11 @@
                     "datetime",
                     "date"
                   ]
+                },
+                "maxCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
                 }
               },
               "required": [
@@ -1831,6 +1927,24 @@
                   }
                 },
                 {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "alt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "alt"
+                    ]
+                  }
+                },
+                {
                   "nullable": true
                 }
               ]
@@ -1901,7 +2015,8 @@
                     "boolean",
                     "choice",
                     "datetime",
-                    "tags"
+                    "tags",
+                    "image"
                   ]
                 },
                 "required": {
@@ -1989,6 +2104,11 @@
                     "datetime",
                     "date"
                   ]
+                },
+                "maxCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
                 }
               },
               "required": [
@@ -2022,7 +2142,8 @@
                     "boolean",
                     "choice",
                     "datetime",
-                    "tags"
+                    "tags",
+                    "image"
                   ]
                 },
                 "required": {
@@ -2110,6 +2231,11 @@
                     "datetime",
                     "date"
                   ]
+                },
+                "maxCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
                 }
               },
               "required": [
@@ -2143,7 +2269,8 @@
                     "boolean",
                     "choice",
                     "datetime",
-                    "tags"
+                    "tags",
+                    "image"
                   ]
                 },
                 "required": {
@@ -2231,6 +2358,11 @@
                     "datetime",
                     "date"
                   ]
+                },
+                "maxCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
                 }
               },
               "required": [
@@ -2341,6 +2473,36 @@
           "record",
           "children",
           "parent"
+        ]
+      },
+      "UploadedImage": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "contentType",
+          "size"
+        ]
+      },
+      "ImageError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
         ]
       }
     },
@@ -3498,6 +3660,112 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/images": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Stored after metadata stripping; keep the key in the record value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedImage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Image exceeds 7 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Only JPEG, PNG and WebP are accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/images/{key}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored image (metadata already stripped)",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Image not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageError"
                 }
               }
             }

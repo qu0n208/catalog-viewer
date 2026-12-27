@@ -21,6 +21,16 @@ export const recordKeys = {
   history: (id: string) => ['records', 'history', id] as const,
 }
 
+export async function uploadImage(file: File): Promise<{ key: string }> {
+  const response = await fetch('/api/images', {
+    method: 'POST',
+    headers: { 'content-type': file.type, ...devAdminHeaders() },
+    body: file,
+  })
+  if (!response.ok) throw new Error('image upload failed')
+  return (await response.json()) as { key: string }
+}
+
 function devAdminHeaders(): Record<string, string> | undefined {
   return env.VITE_DEV_ADMIN_ENABLED ? { 'X-Dev-Admin': '1' } : undefined
 }

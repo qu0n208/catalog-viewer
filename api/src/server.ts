@@ -3,6 +3,7 @@ import { createApp } from './app.js'
 import { parseEnv } from './config.js'
 import { createDatabase } from './db/client.js'
 import { checkStorageEndpoint } from './services/health.js'
+import { createS3ImageStore } from './services/images.js'
 
 const config = parseEnv(process.env)
 const database = createDatabase(config.DATABASE_URL)
@@ -24,6 +25,13 @@ const app = createApp({
   definitions: database.definitions,
   records: database.records,
   users: database.users,
+  images: createS3ImageStore({
+    endpoint: config.S3_ENDPOINT,
+    region: config.S3_REGION,
+    bucket: config.S3_BUCKET,
+    accessKeyId: config.S3_ACCESS_KEY_ID,
+    secretAccessKey: config.S3_SECRET_ACCESS_KEY,
+  }),
   auth: {
     devAdminEnabled: config.DEV_ADMIN_ENABLED,
     nodeEnv: config.NODE_ENV,

@@ -1,5 +1,6 @@
 import type { RecordValues } from '../db/records.js'
 import type { FieldDefinition } from './definition-schema.js'
+import { DEFAULT_MAX_IMAGES, IMAGE_KEY_PATTERN } from './images.js'
 
 export interface RecordValidationIssue {
   fieldId: string
@@ -119,6 +120,29 @@ function validateValue(
     case 'datetime': {
       if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
         return invalid(field, 'Expected an ISO datetime string')
+      }
+      return []
+    }
+    case 'image': {
+      if (
+        !Array.isArray(value) ||
+        value.some(
+          (image) =>
+            typeof image !== 'object' ||
+            image === null ||
+            !('key' in image) ||
+            typeof image.key !== 'string' ||
+            !IMAGE_KEY_PATTERN.test(image.key) ||
+            !('alt' in image) ||
+            typeof image.alt !== 'string' ||
+            image.alt.length > 500,
+        )
+      ) {
+        return invalid(field, 'Expected an array of image references')
+      }
+      const max = field.maxCount ?? DEFAULT_MAX_IMAGES
+      if (value.length > max) {
+        return [{ fieldId: field.id, code: 'out_of_range', message: `At most ${max} images` }]
       }
       return []
     }

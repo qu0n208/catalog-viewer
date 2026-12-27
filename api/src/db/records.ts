@@ -2,7 +2,8 @@ import type { Pool, PoolClient } from 'pg'
 
 export type RecordStatus = 'draft' | 'published' | 'unpublished' | 'deleted'
 export type RecordType = 'parent' | 'child'
-export type RecordValue = string | number | boolean | string[] | null
+export interface ImageReference { key: string; alt: string }
+export type RecordValue = string | number | boolean | string[] | ImageReference[] | null
 export type RecordValues = Record<string, RecordValue>
 
 /** History versions kept per record (initial value; see FR-EDIT-09). */
