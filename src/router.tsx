@@ -7,9 +7,6 @@ import { RequireAuth } from '@/features/auth/auth'
 import {
   AboutPage,
   DefinitionPage,
-  ItemDetailPage,
-  ItemListPage,
-  ItemNewPage,
   LoginPage,
   NotFoundPage,
   RecordEditPage,
@@ -31,12 +28,10 @@ function pageRoutes(): RouteObject[] {
     { index: true, element: <PublicListPage /> },
     { path: 'records/:id', element: <PublicDetailPage /> },
     { path: 'about', element: withSuspense(<AboutPage />) },
-    { path: 'items', element: withSuspense(<ItemListPage />) },
     { path: 'login', element: withSuspense(<LoginPage />) },
     {
       element: <RequireAuth />,
       children: [
-        { path: 'items/new', element: withSuspense(<ItemNewPage />) },
         { path: 'admin/definition', element: withSuspense(<DefinitionPage />) },
         { path: 'admin/records', element: withSuspense(<RecordListPage />) },
         { path: 'admin/records/new', element: withSuspense(<RecordNewPage />) },
@@ -44,7 +39,6 @@ function pageRoutes(): RouteObject[] {
         { path: 'admin/users', element: withSuspense(<UsersPage />) },
       ],
     },
-    { path: 'items/:id', element: withSuspense(<ItemDetailPage />) },
     { path: '*', element: withSuspense(<NotFoundPage />) },
   ]
 }

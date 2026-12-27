@@ -16,7 +16,7 @@ describe('isViewerPath', () => {
       '/en/records/abc',
       '/admin/records',
       '/en/admin/records',
-      '/items',
+      '/about',
       '/records',
       '/records/a/b',
       '/enx',

@@ -41,7 +41,7 @@ describe('viewer SSR', () => {
     expect(viewerRoute('/records/abc')).toEqual({ kind: 'detail', id: 'abc' })
     expect(viewerRoute('/en/records/abc')).toEqual({ kind: 'detail', id: 'abc' })
     expect(viewerRoute('/admin/records')).toBeNull()
-    expect(viewerRoute('/items')).toBeNull()
+    expect(viewerRoute('/about')).toBeNull()
   })
 
   it('renders list HTML with body text, title and description', async () => {

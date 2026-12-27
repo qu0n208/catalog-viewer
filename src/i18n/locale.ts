@@ -1,6 +1,6 @@
 /**
  * Locale routing rules. Japanese is the default locale and has no URL
- * prefix (`/items`); every other locale is prefixed (`/en/items`).
+ * prefix (`/about`); every other locale is prefixed (`/en/about`).
  * The URL is the source of truth for the active locale so links are
  * shareable; the stored preference only redirects at the root path.
  */
@@ -19,14 +19,14 @@ export function localeFromPathname(pathname: string): Locale {
   return pathname === '/en' || pathname.startsWith('/en/') ? 'en' : DEFAULT_LOCALE
 }
 
-/** Path with any locale prefix removed (`/en/items` -> `/items`, `/en` -> `/`). */
+/** Path with any locale prefix removed (`/en/about` -> `/about`, `/en` -> `/`). */
 export function stripLocalePrefix(pathname: string): string {
   if (pathname === '/en') return '/'
   if (pathname.startsWith('/en/')) return pathname.slice('/en'.length)
   return pathname
 }
 
-/** Prefix an unprefixed app path for a locale (`/items` + en -> `/en/items`). */
+/** Prefix an unprefixed app path for a locale (`/about` + en -> `/en/about`). */
 export function localizedPath(path: string, locale: Locale): string {
   const bare = stripLocalePrefix(path)
   if (locale === DEFAULT_LOCALE) return bare

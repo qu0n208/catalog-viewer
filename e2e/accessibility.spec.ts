@@ -113,23 +113,6 @@ test.beforeEach(async ({ page }) => {
       body: JSON.stringify({ message: 'Record not found' }),
     })
   })
-  await page.route('**/api/items?*', async (route) => {
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 10 }),
-    })
-  })
-  await page.route('**/api/items/item-1', async (route) => {
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: 'item-1',
-        title: 'First item',
-        description: 'Description of the first item',
-        createdAt: '2026-12-01T00:00:00.000Z',
-      }),
-    })
-  })
 })
 
 // Each target waits for its main content before axe runs, so lazy
@@ -137,11 +120,10 @@ test.beforeEach(async ({ page }) => {
 // (heading text also proves the right locale catalog loaded).
 //
 // Deliberately excluded:
-// - /items/new: requires auth and is unreachable signed out in the
-//   production build (mock auth disabled); its redirect target
-//   /login is covered.
+// - /admin/*: requires auth and is unreachable signed out in the
+//   production build; its redirect target /login is covered.
 // - The rest of /en/*: both locale mounts share the same page
-//   components, so /en and /en/items stand in for the English tree.
+//   components, so /en and /en/about stand in for the English tree.
 const targets: { path: string; ready: (page: Page) => Promise<void> }[] = [
   {
     path: '/',
@@ -156,16 +138,9 @@ const targets: { path: string; ready: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    path: '/items',
+    path: '/records/record-1',
     ready: async (page) => {
-      await expect(page.getByRole('heading', { name: 'アイテム' })).toBeVisible()
-      await expect(page.getByText('該当するアイテムがありません。')).toBeVisible()
-    },
-  },
-  {
-    path: '/items/item-1',
-    ready: async (page) => {
-      await expect(page.getByRole('heading', { name: 'First item' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: '店A' })).toBeVisible()
     },
   },
   {
@@ -187,10 +162,9 @@ const targets: { path: string; ready: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    path: '/en/items',
+    path: '/en/about',
     ready: async (page) => {
-      await expect(page.getByRole('heading', { name: 'Items' })).toBeVisible()
-      await expect(page.getByText('No items match.')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'About' })).toBeVisible()
     },
   },
 ]
