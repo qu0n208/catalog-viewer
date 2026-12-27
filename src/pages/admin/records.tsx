@@ -111,7 +111,8 @@ export function RecordListPage() {
   const location = useLocation()
   const locale = localeFromPathname(location.pathname)
   const [status, setStatus] = useState<RecordStatus | 'all'>('all')
-  const records = useRecords(status === 'all' ? {} : { status })
+  const [page, setPage] = useState(1)
+  const records = useRecords({ ...(status === 'all' ? {} : { status }), page })
 
   return (
     <div className="flex flex-col gap-6">
@@ -129,7 +130,10 @@ export function RecordListPage() {
           id="record-status-filter"
           className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none"
           value={status}
-          onChange={(event) => setStatus(event.target.value as RecordStatus | 'all')}
+          onChange={(event) => {
+            setStatus(event.target.value as RecordStatus | 'all')
+            setPage(1)
+          }}
         >
           {statuses.map((candidate) => (
             <option key={candidate} value={candidate}>
@@ -164,6 +168,31 @@ export function RecordListPage() {
           </ul>
         )}
       </QueryState>
+      {records.data && records.data.total > records.data.pageSize && (
+        <div className="flex items-center gap-4">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+          >
+            {t('records.previousPage')}
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            {t('records.pageInfo', { page, total: records.data.total })}
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={page * records.data.pageSize >= records.data.total}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            {t('records.nextPage')}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
@@ -231,7 +260,7 @@ function RecordEditor({ id }: { id?: string }) {
   const parentIdParam = searchParams.get('parentId')
   const definition = useDefinition()
   const record = useRecord(id ?? '')
-  const children = useRecords({ parentId: id ?? '' }, id !== undefined)
+  const children = useRecords({ parentId: id ?? '', pageSize: 100 }, id !== undefined)
   const saveRecord = useSaveRecord()
   const tagRecordType = id ? record.data?.recordType : parentIdParam ? 'child' : 'parent'
   const tagSuggestions = useTagSuggestions(tagRecordType ?? 'parent', tagRecordType !== undefined)

@@ -94,7 +94,14 @@ function createTestApp(options: { initialAdminEmail?: string } = {}) {
       update: async () => null,
       updateStatus: async () => null,
       deleteWithChildren: async () => null,
-      list: async () => [...records.values()] as never,
+      list: async (options = {}) =>
+        [...records.values()]
+          .filter(
+            (record) =>
+              !options.createdBy ||
+              (record as { createdBy?: string }).createdBy === options.createdBy,
+          )
+          .slice(options.offset ?? 0, (options.offset ?? 0) + (options.limit ?? 100)) as never,
       listHistory: async () => [],
       restoreVersion: async () => null,
       recover: async () => null,
@@ -113,7 +120,13 @@ function createTestApp(options: { initialAdminEmail?: string } = {}) {
       fetchFn: fakeIdp((email) => email),
     },
   }
-  return { app: createApp(deps), users, records }
+  const auditEntries: { action: string; outcome: string }[] = []
+  deps.audit = {
+    record: async (entry) => {
+      auditEntries.push({ action: entry.action, outcome: entry.outcome })
+    },
+  }
+  return { app: createApp(deps), users, records, auditEntries }
 }
 
 const adminHeaders = { 'content-type': 'application/json', 'x-dev-admin': '1' }
@@ -196,6 +209,27 @@ describe('OIDC login and invitations', () => {
     expect(users.sessions.size).toBe(0)
   })
 
+  it('expires sessions after 24 hours without use and audits logins', async () => {
+    const { app, users, auditEntries } = createTestApp()
+    const uninvited = await login(app, 'stranger@example.test')
+    expect(uninvited.status).toBe(403)
+    await app.request('/users/invitations', {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ email: 'editor@example.test', role: 'editor' }),
+    })
+    const callback = await login(app, 'editor@example.test')
+    const cookie = sessionCookie(callback)
+    expect(auditEntries).toContainEqual({ action: 'auth.login', outcome: 'failure' })
+    expect(auditEntries).toContainEqual({ action: 'auth.login', outcome: 'success' })
+    expect(auditEntries).toContainEqual({ action: 'user.invite', outcome: 'success' })
+    for (const session of users.sessions.values()) {
+      session.lastSeenAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
+    }
+    const me = await app.request('/auth/me', { headers: { cookie } })
+    expect(me.status).toBe(401)
+  })
+
   it('protects the last administrator from demotion and disabling', async () => {
     const { app, users } = createTestApp({ initialAdminEmail: 'boss@example.test' })
     await login(app, 'boss@example.test')
@@ -256,7 +290,7 @@ describe('editor scope and definition authorization', () => {
     })
     expect(otherDelete.status).toBe(403)
     const ownList = await app.request('/records', { headers: { cookie: cookieB } })
-    await expect(ownList.json()).resolves.toEqual({ records: [] })
+    await expect(ownList.json()).resolves.toMatchObject({ records: [], total: 0 })
     const definitionPut = await app.request('/definition', {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie: cookieA },
@@ -272,10 +306,12 @@ describe('editor scope and definition authorization', () => {
     const body = (await anonymous.json()) as {
       document: {
         permissions?: unknown
+        operations?: unknown
         recordTypes: { parent: { fields: { id: string }[] } }
       }
     }
     expect(body.document.permissions).toBeUndefined()
+    expect(body.document.operations).toBeUndefined()
     expect(body.document.recordTypes.parent.fields.map((field) => field.id)).toEqual(['name'])
 
     const admin = await app.request('/definition', { headers: adminHeaders })

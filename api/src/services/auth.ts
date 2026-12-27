@@ -33,6 +33,8 @@ export interface AuthConfig {
 export const DEV_ADMIN_HEADER = 'x-dev-admin'
 export const SESSION_COOKIE = 'catalog_session'
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+/** Sessions also expire after this much inactivity (absolute cap above). */
+export const SESSION_IDLE_TTL_MS = 24 * 60 * 60 * 1000
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const LOGIN_STATE_TTL_MS = 10 * 60 * 1000
 

@@ -19,6 +19,7 @@ import {
   type RecordStatusAction,
 } from '../services/records.js'
 import type { UserDependencies } from '../services/users.js'
+import { recordAudit, type AuditRepository } from '../db/audit.js'
 
 const recordValueSchema = z.union([
   z.string(),
@@ -170,10 +171,12 @@ const listRecordsRoute = createRoute({
       status: z.enum(['draft', 'published', 'unpublished', 'deleted']).optional(),
       recordType: z.enum(['parent', 'child']).optional(),
       parentId: z.string().optional(),
+      page: z.coerce.number().int().min(1).max(10000).optional(),
+      pageSize: z.coerce.number().int().min(1).max(100).optional(),
     }),
   },
   responses: {
-    200: { content: { 'application/json': { schema: z.object({ records: z.array(recordSchema) }) } }, description: 'Records, newest first' },
+    200: { content: { 'application/json': { schema: z.object({ records: z.array(recordSchema), total: z.number().int().min(0), page: z.number().int().min(1), pageSize: z.number().int().min(1) }) } }, description: 'Records, newest first, paged (default 20, at most 100)' },
     401: unauthorized,
     403: forbidden,
   },
@@ -358,7 +361,7 @@ const getPublicSitemapRoute = createRoute({
 
 export function registerRecordRoutes(
   app: OpenAPIHono,
-  deps: RecordDependencies & UserDependencies,
+  deps: RecordDependencies & UserDependencies & { audit?: AuditRepository },
   auth: AuthConfig,
 ): void {
   app.openapi(createRecordRoute, async (c) => {
@@ -377,7 +380,10 @@ export function registerRecordRoutes(
     if (result.kind !== 'ok') {
       return c.json({ message: 'Authentication is required' }, 401)
     }
-    return c.json({ records: result.records }, 200)
+    return c.json(
+      { records: result.records, total: result.total, page: result.page, pageSize: result.pageSize },
+      200,
+    )
   })
 
 
@@ -459,12 +465,17 @@ export function registerRecordRoutes(
       json: (body: unknown, status: number) => Response
     }) => {
       const { id } = c.req.valid('param')
-      const result = await changeRecordStatus(
-        deps,
-        await resolveActor(auth, deps.users, c.req.raw.headers),
-        id,
-        action,
-      )
+      const actor = await resolveActor(auth, deps.users, c.req.raw.headers)
+      const result = await changeRecordStatus(deps, actor, id, action)
+      if (result.kind === 'ok') {
+        await recordAudit(deps, {
+          actorId: actor?.id ?? null,
+          action: `record.${action}`,
+          targetType: 'record',
+          targetId: id,
+          outcome: 'success',
+        })
+      }
       if (result.kind === 'unauthenticated')
         return c.json({ message: 'Authentication is required' }, 401)
       if (result.kind === 'forbidden') return c.json({ message: 'Forbidden' }, 403)

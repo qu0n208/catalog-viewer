@@ -134,6 +134,13 @@ export const definitionDocumentBaseSchema = z.object({
       description: z.string().max(2000).default(''),
       searchInflow: z.boolean().default(true),
     }),
+    // Operations settings chosen by the administrator; absent in
+    // definitions saved before this setting existed (weekly default).
+    operations: z
+      .object({
+        backupFrequency: z.enum(['weekly', 'daily']).default('weekly'),
+      })
+      .default({ backupFrequency: 'weekly' }),
     permissions: z.object({
       editorScope: z.enum(['all', 'own']).default('all'),
       // Reserved for a future split of the delete scope; when absent the
@@ -209,6 +216,7 @@ export function defaultDefinitionDocument(): DefinitionDocument {
   return {
     schemaVersion: 1,
     site: { name: '', description: '', searchInflow: true },
+    operations: { backupFrequency: 'weekly' },
     permissions: { editorScope: 'all' },
     recordTypes: {
       parent: { label: '親レコード', fields: [] },

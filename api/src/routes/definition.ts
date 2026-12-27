@@ -7,6 +7,7 @@ import {
   type DefinitionDependencies,
 } from '../services/definition.js'
 import type { UserDependencies } from '../services/users.js'
+import { recordAudit, type AuditRepository } from '../db/audit.js'
 import {
   definitionDocumentBaseSchema,
   definitionDocumentSchema,
@@ -18,13 +19,16 @@ const definitionResponseSchema = z
     // Unauthenticated callers receive the public variant without
     // permission settings and non-viewer-visible fields.
     document: definitionDocumentBaseSchema
-      .omit({ permissions: true })
+      .omit({ permissions: true, operations: true })
       .extend({
         permissions: z
           .object({
             editorScope: z.enum(['all', 'own']),
             deleteScope: z.enum(['all', 'own']).optional(),
           })
+          .optional(),
+        operations: z
+          .object({ backupFrequency: z.enum(['weekly', 'daily']) })
           .optional(),
       }),
   })
@@ -103,7 +107,7 @@ const saveDefinitionRoute = createRoute({
 
 export function registerDefinitionRoutes(
   app: OpenAPIHono,
-  deps: DefinitionDependencies & UserDependencies,
+  deps: DefinitionDependencies & UserDependencies & { audit?: AuditRepository },
   auth: AuthConfig,
 ): void {
   app.openapi(getDefinitionRoute, async (c) => {
@@ -156,6 +160,13 @@ export function registerDefinitionRoutes(
         409,
       )
     }
+    await recordAudit(deps, {
+      actorId: actor?.id ?? null,
+      action: 'definition.save',
+      targetType: 'definition',
+      targetId: String(result.version),
+      outcome: 'success',
+    })
     return c.json({ version: result.version, document: result.document }, 200)
   })
 }

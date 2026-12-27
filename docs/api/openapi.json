@@ -585,6 +585,21 @@
                 "required": [
                   "editorScope"
                 ]
+              },
+              "operations": {
+                "type": "object",
+                "properties": {
+                  "backupFrequency": {
+                    "type": "string",
+                    "enum": [
+                      "weekly",
+                      "daily"
+                    ]
+                  }
+                },
+                "required": [
+                  "backupFrequency"
+                ]
               }
             },
             "required": [
@@ -729,6 +744,22 @@
                 "type": "boolean",
                 "default": true
               }
+            }
+          },
+          "operations": {
+            "type": "object",
+            "properties": {
+              "backupFrequency": {
+                "type": "string",
+                "enum": [
+                  "weekly",
+                  "daily"
+                ],
+                "default": "weekly"
+              }
+            },
+            "default": {
+              "backupFrequency": "weekly"
             }
           },
           "permissions": {
@@ -3278,11 +3309,31 @@
             "required": false,
             "name": "parentId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Records, newest first",
+            "description": "Records, newest first, paged (default 20, at most 100)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3293,10 +3344,25 @@
                       "items": {
                         "$ref": "#/components/schemas/Record"
                       }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": 1
                     }
                   },
                   "required": [
-                    "records"
+                    "records",
+                    "total",
+                    "page",
+                    "pageSize"
                   ]
                 }
               }

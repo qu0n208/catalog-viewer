@@ -18,6 +18,7 @@ test('definition to publish to viewer SSR through the real database', async ({
   const definition = {
     schemaVersion: 1,
     site: { name: '実DBサイト', description: '実DB経由の閲覧です。', searchInflow: true },
+    operations: { backupFrequency: 'weekly' },
     permissions: { editorScope: 'all' },
     recordTypes: {
       child: {

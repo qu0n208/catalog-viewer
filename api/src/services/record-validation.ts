@@ -2,6 +2,10 @@ import type { RecordValues } from '../db/records.js'
 import type { FieldDefinition } from './definition-schema.js'
 import { DEFAULT_MAX_IMAGES, IMAGE_KEY_PATTERN } from './images.js'
 
+/** Tag limits (see docs/design/operations.md). */
+export const MAX_TAGS_PER_FIELD = 20
+export const MAX_TAG_LENGTH = 50
+
 export interface RecordValidationIssue {
   fieldId: string
   code:
@@ -132,8 +136,16 @@ function validateValue(
         : [{ fieldId: field.id, code: 'invalid_choice', message: 'Not a defined choice' }]
     }
     case 'datetime': {
-      if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
-        return invalid(field, 'Expected an ISO datetime string')
+      // Strict ISO 8601 with seconds and an explicit offset, matching
+      // what the admin form sends (toISOString) and the seconds-level
+      // management decided for this type. Loose forms Date.parse would
+      // accept ("2026/01/01", date only, no offset) are rejected.
+      if (
+        typeof value !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/.test(value) ||
+        Number.isNaN(Date.parse(value))
+      ) {
+        return invalid(field, 'Expected an ISO datetime string with seconds and offset')
       }
       return []
     }
@@ -186,9 +198,26 @@ function validateValue(
       if (!Array.isArray(value) || value.some((tag) => typeof tag !== 'string' || tag.trim() === '')) {
         return invalid(field, 'Expected an array of non-empty tag strings')
       }
-      if (value.length > 100) {
-        return [{ fieldId: field.id, code: 'out_of_range', message: 'At most 100 tags' }]
+      if (value.length > MAX_TAGS_PER_FIELD) {
+        return [
+          {
+            fieldId: field.id,
+            code: 'out_of_range',
+            message: `At most ${MAX_TAGS_PER_FIELD} tags`,
+          },
+        ]
       }
+      const trimmed = (value as string[]).map((tag) => tag.trim())
+      if (trimmed.some((tag) => tag.length > MAX_TAG_LENGTH)) {
+        return [
+          {
+            fieldId: field.id,
+            code: 'too_long',
+            message: `Each tag must be at most ${MAX_TAG_LENGTH} characters`,
+          },
+        ]
+      }
+      // Duplicates are removed on save (see records service), not rejected.
       return []
     }
   }
