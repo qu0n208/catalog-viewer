@@ -3195,6 +3195,83 @@
         }
       }
     },
+    "/records/tags": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "parent",
+                "child"
+              ]
+            },
+            "required": false,
+            "name": "recordType",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Existing tag candidates per tags field, usage count desc then name, at most 100 each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tags": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "tags"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Values do not match the current definition; reload and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/records/{id}": {
       "get": {
         "parameters": [

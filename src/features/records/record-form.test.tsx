@@ -65,4 +65,22 @@ describe('RecordForm', () => {
 
     expect(onSave).toHaveBeenCalledWith({ name: null, score: null, tags: null })
   })
+  it('selects existing tags and dedupes exact duplicates with free input', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_values: RecordValues) => {})
+    render(
+      <RecordForm
+        fields={fields}
+        initial={{}}
+        saving={false}
+        onSave={onSave}
+        tagSuggestions={{ tags: [{ value: '辛い', count: 2 }, { value: '駅近', count: 1 }] }}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: '辛い (2)' }))
+    await user.type(screen.getByLabelText(/タグ/), ', 辛い, 新規')
+    await user.click(screen.getByRole('button', { name: '下書き保存' }))
+    expect(onSave).toHaveBeenCalledWith({ name: null, score: null, tags: ['辛い', '新規'] })
+  })
+
 })

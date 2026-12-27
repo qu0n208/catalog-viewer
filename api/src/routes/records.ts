@@ -10,6 +10,7 @@ import {
   changeRecordStatus,
   createRecord,
   getRecord,
+  listExistingTags,
   listRecordHistory,
   listRecords,
   restoreRecordVersion,
@@ -175,6 +176,18 @@ const listRecordsRoute = createRoute({
     200: { content: { 'application/json': { schema: z.object({ records: z.array(recordSchema) }) } }, description: 'Records, newest first' },
     401: unauthorized,
     403: forbidden,
+  },
+})
+
+
+const listTagsRoute = createRoute({
+  method: 'get',
+  path: '/records/tags',
+  request: { query: z.object({ recordType: z.enum(['parent', 'child']).optional() }) },
+  responses: {
+    200: { content: { 'application/json': { schema: z.object({ tags: z.record(z.string(), z.array(z.object({ value: z.string(), count: z.number().int().min(1) }))) }) } }, description: 'Existing tag candidates per tags field, usage count desc then name, at most 100 each' },
+    400: invalid,
+    401: unauthorized,
   },
 })
 
@@ -365,6 +378,16 @@ export function registerRecordRoutes(
       return c.json({ message: 'Authentication is required' }, 401)
     }
     return c.json({ records: result.records }, 200)
+  })
+
+
+  // Registered before /records/{id} so "tags" is not read as an id.
+  app.openapi(listTagsRoute, async (c) => {
+    const { recordType } = c.req.valid('query')
+    const result = await listExistingTags(deps, await resolveActor(auth, deps.users, c.req.raw.headers), recordType ?? 'parent')
+    if (result.kind === 'unauthenticated') return c.json({ message: 'Authentication is required' }, 401)
+    if (result.kind === 'invalid') return c.json({ message: 'Unknown record type', issues: result.issues }, 400)
+    return c.json({ tags: result.tags }, 200)
   })
 
   app.openapi(getRecordRoute, async (c) => {

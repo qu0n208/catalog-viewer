@@ -283,3 +283,42 @@ export async function restoreRecordVersion(
   if (restored === 'conflict') return { kind: 'conflict' }
   return restored ? { kind: 'ok', record: restored } : { kind: 'not_found' }
 }
+
+export interface TagSuggestion { value: string; count: number }
+export type ListTagsResult =
+  | { kind: 'ok'; tags: Record<string, TagSuggestion[]> }
+  | { kind: 'unauthenticated' }
+  | { kind: 'invalid'; issues: RecordValidationIssue[] }
+
+/** Candidates per tags field: in-use values, usage count desc then name, cap 100. */
+export async function listExistingTags(
+  deps: RecordDependencies,
+  actor: Actor | null,
+  recordType: RecordType,
+): Promise<ListTagsResult> {
+  if (!actor) return { kind: 'unauthenticated' }
+  const definition = await getDefinition(deps)
+  const typeDefinition = definition.document.recordTypes[recordType]
+  if (!typeDefinition) {
+    return { kind: 'invalid', issues: [{ fieldId: 'recordType', code: 'unknown_record_type', message: 'The child record type is not defined' }] }
+  }
+  const tagFields = typeDefinition.fields.filter((f) => f.type === 'tags')
+  let records = (await deps.records.list({ recordType })).filter((r) => r.status !== 'deleted')
+  if (actor.role !== 'admin' && definition.document.permissions.editorScope !== 'all') {
+    records = records.filter((r) => r.createdBy === actor.id)
+  }
+  const tags: Record<string, TagSuggestion[]> = {}
+  for (const field of tagFields) {
+    const counts = new Map<string, number>()
+    for (const record of records) {
+      const value = record.values[field.id]
+      if (!Array.isArray(value)) continue
+      for (const tag of new Set(value.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean))) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1)
+      }
+    }
+    tags[field.id] = [...counts].map(([value, count]) => ({ value, count }))
+      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)).slice(0, 100)
+  }
+  return { kind: 'ok', tags }
+}

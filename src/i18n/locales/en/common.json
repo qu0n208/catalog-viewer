@@ -233,7 +233,8 @@
     "restored": "Past version applied as a new version.",
     "conflict": "Updated by another save. Reload and edit again.",
     "latitude": "Latitude",
-    "longitude": "Longitude"
+    "longitude": "Longitude",
+    "existingTags": "Existing tags:"
   },
   "viewer": {
     "empty": "No published records yet.",

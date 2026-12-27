@@ -7,6 +7,7 @@ import {
   recordHistorySchema,
   recordListSchema,
   recordSchema,
+  tagSuggestionsSchema,
   type CatalogRecord,
   type RecordStatus,
   type RecordType,
@@ -19,6 +20,7 @@ export const recordKeys = {
     ['records', 'list', filter.status ?? 'all', filter.parentId ?? ''] as const,
   detail: (id: string) => ['records', 'detail', id] as const,
   history: (id: string) => ['records', 'history', id] as const,
+  tags: (recordType: RecordType) => ['records', 'tags', recordType] as const,
 }
 
 export async function uploadImage(file: File): Promise<{ key: string }> {
@@ -141,5 +143,17 @@ export function useRestoreRecordVersion() {
       void queryClient.invalidateQueries({ queryKey: recordKeys.all })
       void queryClient.invalidateQueries({ queryKey: ['public'] })
     },
+  })
+}
+
+export function useTagSuggestions(recordType: RecordType, enabled = true) {
+  return useQuery({
+    queryKey: recordKeys.tags(recordType),
+    enabled,
+    queryFn: ({ signal }) =>
+      apiFetch(`/records/tags?recordType=${recordType}`, tagSuggestionsSchema, {
+        signal,
+        headers: devAdminHeaders(),
+      }),
   })
 }
