@@ -33,6 +33,28 @@ updates:
       default-days: 3
     commit-message:
       prefix: "deps(docker)"
+  # Application image base (digest pins in the root Dockerfile)
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "deps(docker)"
+  # Reference-configuration services (digest pins in compose.yaml)
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "deps(compose)"
   # GitHub Actions (SHA pins in .github/workflows)
   - package-ecosystem: github-actions
     directory: /
