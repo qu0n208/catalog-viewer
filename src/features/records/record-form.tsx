@@ -6,7 +6,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { FieldDefinition } from '@/features/definition/schema'
 
+import { uploadImage } from './api'
 import type { RecordValue, RecordValues } from './schema'
+
+interface ImageReference { key: string; alt: string }
 
 interface RecordFormProps {
   fields: FieldDefinition[]
@@ -35,9 +38,18 @@ function toFormState(fields: FieldDefinition[], values: RecordValues): FormState
   return state
 }
 
-function toValues(fields: FieldDefinition[], state: FormState): RecordValues {
+function toValues(
+  fields: FieldDefinition[],
+  state: FormState,
+  images: Record<string, ImageReference[]>,
+): RecordValues {
   const values: RecordValues = {}
   for (const field of fields) {
+    if (field.type === 'image') {
+      const refs = images[field.id] ?? []
+      values[field.id] = refs.length > 0 ? refs : null
+      continue
+    }
     const raw = (state[field.id] ?? '').trim()
     if (raw === '') {
       values[field.id] = null
@@ -77,6 +89,20 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
   const { t } = useTranslation()
   const sorted = [...fields].sort((a, b) => a.order - b.order)
   const [state, setState] = useState<FormState>(() => toFormState(sorted, initial))
+  const [images, setImages] = useState<Record<string, ImageReference[]>>(() => {
+    const result: Record<string, ImageReference[]> = {}
+    for (const field of sorted) {
+      if (field.type !== 'image') continue
+      const value = initial[field.id]
+      result[field.id] = Array.isArray(value)
+        ? (value as ImageReference[]).filter(
+            (image) => typeof image === 'object' && image !== null && 'key' in image,
+          )
+        : []
+    }
+    return result
+  })
+  const [uploadError, setUploadError] = useState(false)
 
   const set = (id: string, value: string) =>
     setState((current) => ({ ...current, [id]: value }))
@@ -86,7 +112,7 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        void onSave(toValues(sorted, state))
+        void onSave(toValues(sorted, state, images))
       }}
     >
       {sorted.map((field) => {
@@ -99,7 +125,76 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
               {field.required ? ` (${t('records.required')})` : ''}
               {field.unit ? ` [${field.unit}]` : ''}
             </Label>
-            {field.type === 'string' && (field.maxLength === undefined || field.maxLength > 200) ? (
+            {field.type === 'image' ? (
+              <div className="flex flex-col gap-2">
+                {(images[field.id] ?? []).map((image, index) => (
+                  <div key={image.key} className="flex items-center gap-2">
+                    <img
+                      src={`/api/images/${image.key}`}
+                      alt={image.alt}
+                      className="h-16 w-16 rounded object-cover"
+                    />
+                    <Input
+                      aria-label={t('records.imageAlt')}
+                      placeholder={t('records.imageAlt')}
+                      value={image.alt}
+                      onChange={(event) =>
+                        setImages((current) => ({
+                          ...current,
+                          [field.id]: (current[field.id] ?? []).map((candidate, i) =>
+                            i === index ? { ...candidate, alt: event.target.value } : candidate,
+                          ),
+                        }))
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setImages((current) => ({
+                          ...current,
+                          [field.id]: (current[field.id] ?? []).filter((_, i) => i !== index),
+                        }))
+                      }
+                    >
+                      {t('records.imageRemove')}
+                    </Button>
+                  </div>
+                ))}
+                <Input
+                  id={inputId}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={(event) => {
+                    const files = [...(event.target.files ?? [])]
+                    event.target.value = ''
+                    void (async () => {
+                      try {
+                        const uploaded: ImageReference[] = []
+                        for (const file of files) {
+                          const { key } = await uploadImage(file)
+                          uploaded.push({ key, alt: '' })
+                        }
+                        setUploadError(false)
+                        setImages((current) => ({
+                          ...current,
+                          [field.id]: [...(current[field.id] ?? []), ...uploaded].slice(
+                            0,
+                            field.maxCount ?? 10,
+                          ),
+                        }))
+                      } catch {
+                        setUploadError(true)
+                      }
+                    })()
+                  }}
+                />
+                {uploadError && (
+                  <p className="text-sm text-destructive">{t('records.imageUploadFailed')}</p>
+                )}
+              </div>
+            ) : field.type === 'string' && (field.maxLength === undefined || field.maxLength > 200) ? (
               <textarea
                 id={inputId}
                 className="min-h-24 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"

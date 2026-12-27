@@ -7,6 +7,7 @@ export const fieldTypeSchema = z.enum([
   'choice',
   'datetime',
   'tags',
+  'image',
 ])
 
 const idSchema = z
@@ -40,6 +41,7 @@ export const fieldDefinitionSchema = z
     unit: z.string().max(50).optional(),
     options: z.array(choiceOptionSchema).max(200).optional(),
     displayFormat: z.enum(['datetime', 'date']).optional(),
+    maxCount: z.number().int().min(1).max(100).optional(),
   })
   .superRefine((field, ctx) => {
     if (field.type === 'choice') {

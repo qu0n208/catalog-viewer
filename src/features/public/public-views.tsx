@@ -25,15 +25,35 @@ function FieldRows({
         yes: t('records.yes'),
         no: t('records.no'),
       }),
+      images:
+        field.type === 'image' && Array.isArray(record.values[field.id])
+          ? (record.values[field.id] as { key: string; alt: string }[])
+          : [],
     }))
-    .filter((row) => row.text !== '')
+    .filter((row) => row.text !== '' || row.images.length > 0)
   if (rows.length === 0) return null
   return (
     <dl className="flex flex-col gap-2">
-      {rows.map(({ field, text }) => (
+      {rows.map(({ field, text, images }) => (
         <div key={field.id} className="flex gap-3 text-sm">
           <dt className="shrink-0 text-muted-foreground">{field.label}</dt>
-          <dd className="whitespace-pre-wrap">{text}</dd>
+          <dd className="whitespace-pre-wrap">
+            {images.length > 0 ? (
+              <span className="flex flex-wrap gap-2">
+                {images.map((image) => (
+                  <img
+                    key={image.key}
+                    src={`/api/images/${image.key}`}
+                    alt={image.alt}
+                    loading="lazy"
+                    className="max-h-48 rounded object-cover"
+                  />
+                ))}
+              </span>
+            ) : (
+              text
+            )}
+          </dd>
         </div>
       ))}
     </dl>

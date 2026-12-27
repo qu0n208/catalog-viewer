@@ -12,6 +12,7 @@ export const fieldTypeSchema = z.enum([
   'choice',
   'datetime',
   'tags',
+  'image',
 ])
 export type FieldType = z.infer<typeof fieldTypeSchema>
 
@@ -41,6 +42,7 @@ export const fieldDefinitionSchema = z.object({
     .max(200)
     .optional(),
   displayFormat: z.enum(['datetime', 'date']).optional(),
+  maxCount: z.number().int().min(1).max(100).optional(),
 })
 export type FieldDefinition = z.infer<typeof fieldDefinitionSchema>
 

@@ -108,3 +108,5 @@ curl http://127.0.0.1:3000/health
 - 開発用管理者は `DEV_ADMIN_ENABLED=true` を本番以外で設定し、画面側も
   `VITE_DEV_ADMIN_ENABLED=true` でビルドした場合にだけ使えます。
   公開デプロイではどちらも有効化しないでください。
+
+画像は `POST /images`（要認証、JPEG/PNG/WebP、各7MBまで、EXIF等のメタデータ除去後にS3互換ストレージへ保管、バケットは初回に作成）で受け付け、返るキーをレコードの画像項目値（キー＋代替テキストの配列）に入れます。配信は `GET /images/{key}` です。
