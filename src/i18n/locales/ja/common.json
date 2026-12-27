@@ -10,7 +10,6 @@
     "navLabel": "メイン",
     "home": "ホーム",
     "about": "概要",
-    "items": "アイテム",
     "signIn": "ログイン",
     "signOut": "ログアウト",
     "toggleDarkMode": "ダークモード切替",
@@ -20,32 +19,13 @@
     "records": "レコード",
     "users": "ユーザー"
   },
-  "home": {
-    "title": "はじめに",
-    "editHint": "<file>src/pages/home.tsx</file> を編集して保存し、<hmr>HMR</hmr> を確認してください",
-    "designTitle": "デザイン基盤",
-    "designDescription": "Tailwind CSS v4 と、このリポジトリで所有する shadcn/ui 型コンポーネントです。",
-    "name": "名前",
-    "namePlaceholder": "あなたの名前",
-    "count": "カウント: {{count}}",
-    "chartTitle": "グラフパターン",
-    "chartDescription": "依存なしのSVGグラフと、スクリーンリーダー向けのデータ表です。",
-    "chartItemsByCategory": "カテゴリ別アイテム数",
-    "categoryA": "カテゴリA",
-    "categoryB": "カテゴリB",
-    "categoryC": "カテゴリC",
-    "tableTitle": "テーブルパターン",
-    "tableDescription": "共通の数値フォーマットを使う基本的な表部品です。",
-    "tableCategory": "カテゴリ",
-    "tableItems": "アイテム数"
-  },
   "chart": {
     "label": "ラベル",
     "value": "値"
   },
   "about": {
     "title": "概要",
-    "body": "このページはサンプルルートです。<pages>src/pages/</pages> にコンポーネントを作成し、<router>src/router.tsx</router> に登録してページを追加してください。"
+    "body": "メタデータ定義で入力項目と表示方法を切り替えられる、再利用可能な情報表示Webアプリケーションです。公開レコードは一覧・詳細で閲覧でき、入力・編集は管理画面から行います。"
   },
   "login": {
     "title": "ログイン",
@@ -59,39 +39,6 @@
     "title": "ページが見つかりません",
     "description": "お探しのページは存在しません。",
     "backHome": "ホームへ戻る"
-  },
-  "items": {
-    "title": "アイテム",
-    "newItem": "新規アイテム",
-    "search": "検索",
-    "keywordPlaceholder": "キーワード",
-    "sort": "並び替え",
-    "sortNewest": "新しい順",
-    "sortOldest": "古い順",
-    "sortTitleAsc": "タイトル昇順",
-    "sortTitleDesc": "タイトル降順",
-    "empty": "該当するアイテムがありません。",
-    "total_other": "{{count}} 件",
-    "previous": "前へ",
-    "next": "次へ",
-    "page": "{{page}} / {{total}} ページ",
-    "backToItems": "← アイテム一覧へ戻る",
-    "created": "作成日時: {{date}}",
-    "newTitle": "新規アイテム",
-    "createTitle": "アイテムを作成"
-  },
-  "itemForm": {
-    "title": "タイトル",
-    "description": "説明",
-    "save": "保存",
-    "saving": "保存中…",
-    "saved": "アイテムを保存しました。",
-    "saveFailed": "保存に失敗しました。もう一度お試しください。"
-  },
-  "validation": {
-    "titleRequired": "タイトルは必須です。",
-    "titleTooLong": "タイトルは100文字以内で入力してください。",
-    "descriptionTooLong": "説明は500文字以内で入力してください。"
   },
   "queryState": {
     "emptyDefault": "まだデータがありません。",

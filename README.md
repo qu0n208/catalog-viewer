@@ -93,7 +93,7 @@ npm run test:e2e:install   # Chromium のダウンロード
 npm run test:e2e
 ```
 
-アクセシビリティは `e2e/accessibility.spec.ts` で axe（`@axe-core/playwright`）により WCAG 2.2 AA タグで検査します。各対象パスでは主要コンテンツ（見出し等）の描画を待ってから axe を実行し、serious／critical の違反で失敗します。minor／moderate の違反は失敗させず、棚卸し対象として `[a11y] <path> <impact> <ruleId>: <help>（対象N件）` 形式でテストログへ出力し、JSON添付とアノテーションにも残します。検査対象は `/`・`/about`・`/items`・`/items/item-1`（詳細）・`/login`・404・英語ロケール代表の `/en`・`/en/items` です。`/items/new` は要認証で未ログインでは到達できず（遷移先の `/login` が対象）、`/en` 配下の残りは同一コンポーネント共有のため代表画面で足りる判断で対象外にしています。画面を追加したら検査対象パスにも追加してください（対象外にする場合は理由を明記してください）。
+アクセシビリティは `e2e/accessibility.spec.ts` で axe（`@axe-core/playwright`）により WCAG 2.2 AA タグで検査します。各対象パスでは主要コンテンツ（見出し等）の描画を待ってから axe を実行し、serious／critical の違反で失敗します。minor／moderate の違反は失敗させず、棚卸し対象として `[a11y] <path> <impact> <ruleId>: <help>（対象N件）` 形式でテストログへ出力し、JSON添付とアノテーションにも残します。検査対象は `/`・`/about`・`/records/record-1`（詳細）・`/login`・404・英語ロケール代表の `/en`・`/en/about` です。`/admin/*` は要認証で未ログインでは到達できず（遷移先の `/login` が対象）、`/en` 配下の残りは同一コンポーネント共有のため代表画面で足りる判断で対象外にしています。画面を追加したら検査対象パスにも追加してください（対象外にする場合は理由を明記してください）。
 
 開発コンテナー内ではブラウザのOSライブラリが不足する場合があります。その場合はホスト側で実行するか、コンテナーに必要なライブラリを追加してください。CIでは `e2e` ジョブが `--with-deps` 付きでインストールし、失敗時にレポートとトレースをアーティファクトへ保存します。
 
@@ -207,35 +207,30 @@ React Router を使います。ルート定義は `src/router.tsx`、共通レ�
 
 - サーバー状態は TanStack Query（`src/lib/query-client.ts`、`QueryClientProvider` は `src/App.tsx`）で管理します
 - API呼び出しは `src/lib/api.ts` の `apiFetch(path, schema)` を使い、レスポンスを Zod スキーマで検証します。接続先は環境変数 `VITE_API_BASE_URL`（既定 `/api`）で切り替えます
-- 機能ごとのスキーマとクエリフックは `src/features/<feature>/`（`schema.ts` / `api.ts`）に置きます。サンプルは `src/features/items/`
+- 機能ごとのスキーマとクエリフックは `src/features/<feature>/` に置きます（例: `src/features/records/`、`src/features/definition/`）
 - ローディング／エラー／空状態の表示は `src/components/query-state.tsx` の `QueryState` で統一します
 - テストでは MSW（`src/mocks/handlers.ts`、`src/mocks/server.ts`）でAPIをモックします。テストごとの差し替えは `server.use(...)` で行います
 
 ## 一覧（検索・絞り込み・並び替え・ページング）
 
-- 一覧の状態（キーワード `q`、並び順 `sort`、ページ `page` / `pageSize`）は URL クエリパラメータと同期します（`src/hooks/use-list-params.ts` の `useListParams`）。表示を共有・リロードでき、条件変更時はページを1に戻します
-- APIは `{ items, total, page, pageSize }` 形式で返し、絞り込み・並び替え・ページングはサーバー側で行う前提です。モック（MSW）も同じ条件に対応しています
-- 機能固有の絞り込み条件は、同じ方式でクエリパラメータに追加します
-- サンプル: `/items`（検索・並び替え・ページング付き一覧）
+- 閲覧側一覧（`/`）は表示定義で選択した形式（カード／表／地図／ミニグラフ／数値バー／ツリー）で描画し、検索・絞り込み（AND）・並び替え（空値最後）・ページング（既定20件／上限100件）はサーバー側で行います
+- 管理側一覧（`/admin/records`）もページング（既定20件／上限100件）で、公開状態で絞り込めます
 
 ## フォーム
 
 - フォームは React Hook Form + Zod（`@hookform/resolvers` の `zodResolver`）で検証します。入力スキーマは機能フォルダの `schema.ts` に置き、APIレスポンスのスキーマと分けて定義します
 - ラベル・入力・検証エラーメッセージは `src/components/form-field.tsx` の `FormField` で組み立て、`aria-invalid` / `aria-describedby` を付けます
-- 送信は TanStack Query の mutation（例: `useCreateItem`）で行い、成功時に一覧クエリを無効化します。送信中はボタンを無効化し、失敗時はエラーメッセージを表示します
-- サンプル: `src/features/items/item-form.tsx`
+- 送信は TanStack Query の mutation で行い、成功時に一覧クエリを無効化します。送信中はボタンを無効化し、失敗時はエラーメッセージを表示します
+- 例: `src/features/records/record-form.tsx`（メタデータ定義から動的生成）
 
-## 参照実装（縦切りサンプル）
+## 画面追加の手順
 
-一覧 → 詳細 → フォームの一連の流れを `items` サンプルで用意しています。新しい画面はこの手順で追加します。
+新しい画面はこの手順で追加します。
 
-1. `src/features/<feature>/schema.ts` にレスポンス／入力の Zod スキーマを定義する
-2. `src/features/<feature>/api.ts` にクエリ／mutationフックを書く
-3. `src/pages/<feature>/` にページコンポーネントを作り、`QueryState` でローディング／エラー／空状態を表示する
-4. `src/router.tsx` に lazy ルートを追加し、必要なら `src/components/layout.tsx` のナビゲーションに追加する
-5. `src/mocks/handlers.ts` にモックAPIを追加し、テストを書く
-
-サンプル画面: `/items`（一覧）、`/items/:id`（詳細）、`/items/new`（作成フォーム）
+1. `src/features/<feature>/` にスキーマ／APIフックを書く
+2. `src/pages/` にページコンポーネントを作り、`QueryState` でローディング／エラー／空状態を表示する
+3. `src/router.tsx` に lazy ルートを追加し、必要なら `src/components/layout.tsx` のナビゲーションに追加する
+4. `src/mocks/handlers.ts` にモックAPIを追加し、テストを書く
 
 ## 認証
 
@@ -252,7 +247,7 @@ React Router を使います。ルート定義は `src/router.tsx`、共通レ�
 - 棒グラフは依存なしの自前SVG部品 `src/components/bar-chart.tsx`（`BarChart`）を使います。テンプレート段階ではバンドル・保守コストを避け、アクセシビリティを自前で担保する判断です
 - 同じデータを表形式（視覚的には非表示）でも描画し、スクリーンリーダーで正確な値が読めます
 - インタラクティブなグラフや複数系列が必要になった時点で、グラフライブラリ（Recharts等）の導入を再検討します
-- サンプル: ホーム画面の「Chart pattern」カード
+- 詳細画面のグラフは `src/components/record-chart.tsx`（レーダー／棒／円、表代替付き）です
 
 ## 共通基盤
 
@@ -266,11 +261,11 @@ React Router を使います。ルート定義は `src/router.tsx`、共通レ�
 
 react-i18next / i18next で日本語（既定）と英語に対応しています。ドキュメントは日本語です。
 
-- **URLロケール**: jaはプレフィックスなし（`/items`）、enは `/en` プレフィックス（`/en/items`）。URLがロケールの正本で、ヘッダーの言語切替は同じページのままプレフィックスを切り替えます。保存された言語設定（localStorage）はルート `/` でのみリダイレクトに使われ、ディープリンクのロケールは書き換えません
+- **URLロケール**: jaはプレフィックスなし（`/about`）、enは `/en` プレフィックス（`/en/about`）。URLがロケールの正本で、ヘッダーの言語切替は同じページのままプレフィックスを切り替えます。保存された言語設定（localStorage）はルート `/` でのみリダイレクトに使われ、ディープリンクのロケールは書き換えません
 - **カタログ**: UI文言は `src/i18n/locales/{ja,en}/common.json` に集約し、コンポーネントでは `useTranslation()` の `t()` で参照します。カタログはロケールごとに動的importで遅延読み込みされるため、初期バンドルには表示中のロケール分だけが含まれます。Zodの検証メッセージはカタログキーを保持し、フォーム側で翻訳します
 - **html lang/dir**: `index.html` の初期値は `lang="ja"` で、表示中ロケールに合わせて `<html lang>` と `dir` を同期します（現行ロケールはいずれもLTR。RTL言語の追加時はレイアウトの実証が別途必要です）
 - **欠落チェック**: `npm run check:i18n`（`scripts/check-i18n.mjs`）がカタログ間のキー差分で失敗します。同じ検証を `src/i18n/catalogs.test.ts` でも行うため、既存CIのテストジョブでも欠落が検出されます。複数形サフィックス（`_one` / `_other` 等）は言語ごとに必要な形が違うため正規化して比較します
-- **対象範囲**: 翻訳対象はUI文言のみです。ユーザーデータ（アイテムのタイトル等）やAPIレスポンスの文言は翻訳しません。翻訳サービス連携も含みません。なお、これはテンプレートから継承したUI多言語基盤であり、登録コンテンツ自体の多言語対応は要件の未決#15として別途判断します
+- **対象範囲**: 翻訳対象はUI文言のみです。ユーザーデータ（レコードの値等）やAPIレスポンスの文言は翻訳しません。翻訳サービス連携も含みません。なお、これはテンプレートから継承したUI多言語基盤であり、登録コンテンツ自体の多言語対応は要件の未決#15として別途判断します
 - **SEO/SSR**: 閲覧側（一覧 `/`、詳細 `/records/{id}`、enは `/en` プレフィックス）はReact SSRで、本文・title・descriptionを含むHTMLを返します。下書き・非公開・削除済みの詳細は404です。canonical・OGP（画像なし時は画像メタなし）・`/sitemap.xml`・`/robots.txt` を含み、検索流入オフ（サイト単位）ではnoindex＋空sitemap＋全面Disallowになります。絶対URLの起点は `PUBLIC_ORIGIN`（未設定時はHostから導出）です。詳細のグラフ形式（レーダー／棒／円／なし）は表示定義で選択し、表を代替表示として併記します
 
 ロケールを追加する手順は次のとおりです。
@@ -279,10 +274,6 @@ react-i18next / i18next で日本語（既定）と英語に対応していま�
 2. `src/i18n/locale.ts` の `Locale` 型・`SUPPORTED_LOCALES`・プレフィックス判定（`localeFromPathname` / `stripLocalePrefix`）にロケールを追加する
 3. `src/i18n/i18n.ts` のカタログローダーと `supportedLngs`、`src/components/layout.tsx` の言語名ラベル、`src/lib/format.ts` のIntlロケール・既定通貨、`scripts/check-i18n.mjs` の対象ロケールに追加する
 4. `src/router.tsx` に `/<locale>` 配下のルートツリーを追加し、`npm run check:i18n` とテストでキー欠落がないことを確認する
-
-## サンプルの削除
-
-参照実装サンプルを消す場合は `src/pages/items/`、`src/features/items/`、`src/mocks/handlers.ts` の items ハンドラ、`src/router.tsx` とナビゲーションの items 項目、関連テストを削除してください。未使用ファイル（`src/App.css`、`src/assets/react.svg`、`src/assets/vite.svg`、`public/icons.svg`）もあわせて削除できます。
 
 ## デザイン
 

@@ -11,25 +11,25 @@ import {
 describe('locale routing helpers', () => {
   it('treats unprefixed paths as ja and /en paths as en', () => {
     expect(localeFromPathname('/')).toBe('ja')
-    expect(localeFromPathname('/items')).toBe('ja')
+    expect(localeFromPathname('/about')).toBe('ja')
     expect(localeFromPathname('/en')).toBe('en')
-    expect(localeFromPathname('/en/items')).toBe('en')
+    expect(localeFromPathname('/en/about')).toBe('en')
     expect(localeFromPathname('/english')).toBe('ja')
   })
 
   it('strips and adds locale prefixes', () => {
     expect(stripLocalePrefix('/en')).toBe('/')
-    expect(stripLocalePrefix('/en/items')).toBe('/items')
-    expect(stripLocalePrefix('/items')).toBe('/items')
-    expect(localizedPath('/items', 'ja')).toBe('/items')
-    expect(localizedPath('/items', 'en')).toBe('/en/items')
+    expect(stripLocalePrefix('/en/about')).toBe('/about')
+    expect(stripLocalePrefix('/about')).toBe('/about')
+    expect(localizedPath('/about', 'ja')).toBe('/about')
+    expect(localizedPath('/about', 'en')).toBe('/en/about')
     expect(localizedPath('/', 'en')).toBe('/en')
-    expect(localizedPath('/en/items', 'ja')).toBe('/items')
+    expect(localizedPath('/en/about', 'ja')).toBe('/about')
   })
 
   it('switches the same page between locales', () => {
-    expect(switchLocalePath('/items/1', 'en')).toBe('/en/items/1')
-    expect(switchLocalePath('/en/items/1', 'ja')).toBe('/items/1')
+    expect(switchLocalePath('/records/1', 'en')).toBe('/en/records/1')
+    expect(switchLocalePath('/en/records/1', 'ja')).toBe('/records/1')
     expect(switchLocalePath('/', 'en')).toBe('/en')
     expect(switchLocalePath('/en', 'ja')).toBe('/')
   })

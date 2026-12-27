@@ -20,7 +20,6 @@ import { cn } from '@/lib/utils'
 const navItems = [
   { to: '/', labelKey: 'layout.home' },
   { to: '/about', labelKey: 'layout.about' },
-  { to: '/items', labelKey: 'layout.items' },
   { to: '/admin/definition', labelKey: 'layout.definition' },
   { to: '/admin/records', labelKey: 'layout.records' },
   { to: '/admin/users', labelKey: 'layout.users' },

@@ -55,23 +55,8 @@ describe('App routing', () => {
     ).toBeInTheDocument()
   })
 
-  it('lists items and opens a detail page', async () => {
-    const user = userEvent.setup()
-    renderAt('/items')
-    await user.click(await screen.findByRole('link', { name: 'First item' }, { timeout: 5000 }))
-    expect(
-      await screen.findByRole('heading', { name: 'First item' }, { timeout: 5000 }),
-    ).toBeInTheDocument()
-  })
-
-  it('filters the item list by URL query parameters', async () => {
-    renderAt('/items?q=First')
-    expect(await screen.findByRole('link', { name: 'First item' }, { timeout: 5000 })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Second item' })).not.toBeInTheDocument()
-  })
-
-  it('redirects unauthenticated users from /items/new to login', async () => {
-    renderAt('/items/new')
+  it('redirects unauthenticated users from /admin/records to login', async () => {
+    renderAt('/admin/records')
     expect(
       await screen.findByText(
         '招待されたメールアドレスで外部IdPにログインしてください。',
@@ -108,15 +93,13 @@ describe('App routing', () => {
   })
 
   it('keeps the locale prefix on navigation links', async () => {
-    const user = userEvent.setup()
-    renderAt('/en/items')
-    await user.click(await screen.findByRole('link', { name: 'First item' }, { timeout: 5000 }))
+    renderAt('/en/about')
     expect(
-      await screen.findByRole('heading', { name: 'First item' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'About' }, { timeout: 5000 }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back to items' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Records' })).toHaveAttribute(
       'href',
-      '/en/items',
+      '/en/admin/records',
     )
   })
 })
