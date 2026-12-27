@@ -40,6 +40,11 @@ export const fieldDefinitionSchema = z
     max: z.number().optional(),
     decimalPlaces: z.number().int().min(0).max(10).optional(),
     unit: z.string().max(50).optional(),
+    // Numeric input method; absent means ordinary numeric input for
+    // compatibility with definitions saved before this setting existed.
+    inputMethod: z.enum(['input', 'slider', 'stepSelect']).optional(),
+    // Increment for slider/stepSelect, independent of decimalPlaces.
+    step: z.number().positive().optional(),
     options: z.array(choiceOptionSchema).max(200).optional(),
     displayFormat: z.enum(['datetime', 'date']).optional(),
     maxCount: z.number().int().min(1).max(100).optional(),
@@ -70,6 +75,24 @@ export const fieldDefinitionSchema = z
       field.min > field.max
     ) {
       ctx.addIssue({ code: 'custom', path: ['min'], message: 'min must not exceed max' })
+    }
+    if (
+      field.type === 'number' &&
+      (field.inputMethod === 'slider' || field.inputMethod === 'stepSelect')
+    ) {
+      if (field.min === undefined || field.max === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['inputMethod'],
+          message: 'slider and stepSelect need both min and max',
+        })
+      } else if (field.step !== undefined && (field.max - field.min) / field.step > 1000) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['step'],
+          message: 'step produces more than 1000 increments',
+        })
+      }
     }
   })
 

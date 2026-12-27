@@ -231,6 +231,19 @@
                               "type": "string",
                               "maxLength": 50
                             },
+                            "inputMethod": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "slider",
+                                "stepSelect"
+                              ]
+                            },
+                            "step": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMinimum": true
+                            },
                             "options": {
                               "type": "array",
                               "items": {
@@ -373,6 +386,19 @@
                             "unit": {
                               "type": "string",
                               "maxLength": 50
+                            },
+                            "inputMethod": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "slider",
+                                "stepSelect"
+                              ]
+                            },
+                            "step": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMinimum": true
                             },
                             "options": {
                               "type": "array",
@@ -820,6 +846,19 @@
                           "type": "string",
                           "maxLength": 50
                         },
+                        "inputMethod": {
+                          "type": "string",
+                          "enum": [
+                            "input",
+                            "slider",
+                            "stepSelect"
+                          ]
+                        },
+                        "step": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true
+                        },
                         "options": {
                           "type": "array",
                           "items": {
@@ -962,6 +1001,19 @@
                         "unit": {
                           "type": "string",
                           "maxLength": 50
+                        },
+                        "inputMethod": {
+                          "type": "string",
+                          "enum": [
+                            "input",
+                            "slider",
+                            "stepSelect"
+                          ]
+                        },
+                        "step": {
+                          "type": "number",
+                          "minimum": 0,
+                          "exclusiveMinimum": true
                         },
                         "options": {
                           "type": "array",
@@ -1578,6 +1630,19 @@
                   "type": "string",
                   "maxLength": 50
                 },
+                "inputMethod": {
+                  "type": "string",
+                  "enum": [
+                    "input",
+                    "slider",
+                    "stepSelect"
+                  ]
+                },
+                "step": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
                 "options": {
                   "type": "array",
                   "items": {
@@ -1706,6 +1771,19 @@
                   "type": "string",
                   "maxLength": 50
                 },
+                "inputMethod": {
+                  "type": "string",
+                  "enum": [
+                    "input",
+                    "slider",
+                    "stepSelect"
+                  ]
+                },
+                "step": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
                 "options": {
                   "type": "array",
                   "items": {
@@ -1833,6 +1911,19 @@
                 "unit": {
                   "type": "string",
                   "maxLength": 50
+                },
+                "inputMethod": {
+                  "type": "string",
+                  "enum": [
+                    "input",
+                    "slider",
+                    "stepSelect"
+                  ]
+                },
+                "step": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
                 },
                 "options": {
                   "type": "array",
@@ -2228,6 +2319,19 @@
                   "type": "string",
                   "maxLength": 50
                 },
+                "inputMethod": {
+                  "type": "string",
+                  "enum": [
+                    "input",
+                    "slider",
+                    "stepSelect"
+                  ]
+                },
+                "step": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
                 "options": {
                   "type": "array",
                   "items": {
@@ -2356,6 +2460,19 @@
                   "type": "string",
                   "maxLength": 50
                 },
+                "inputMethod": {
+                  "type": "string",
+                  "enum": [
+                    "input",
+                    "slider",
+                    "stepSelect"
+                  ]
+                },
+                "step": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
+                },
                 "options": {
                   "type": "array",
                   "items": {
@@ -2483,6 +2600,19 @@
                 "unit": {
                   "type": "string",
                   "maxLength": 50
+                },
+                "inputMethod": {
+                  "type": "string",
+                  "enum": [
+                    "input",
+                    "slider",
+                    "stepSelect"
+                  ]
+                },
+                "step": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMinimum": true
                 },
                 "options": {
                   "type": "array",

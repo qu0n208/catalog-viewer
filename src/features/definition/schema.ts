@@ -38,6 +38,8 @@ export const fieldDefinitionSchema = z.object({
   max: z.number().optional(),
   decimalPlaces: z.number().int().min(0).max(10).optional(),
   unit: z.string().max(50).optional(),
+  inputMethod: z.enum(['input', 'slider', 'stepSelect']).optional(),
+  step: z.number().positive().optional(),
   options: z
     .array(z.object({ id: idSchema, label: z.string().min(1).max(200) }))
     .max(200)

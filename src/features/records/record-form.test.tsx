@@ -83,4 +83,22 @@ describe('RecordForm', () => {
     expect(onSave).toHaveBeenCalledWith({ name: null, score: null, tags: ['辛い', '新規'] })
   })
 
+  it('renders slider and step selection from the definition and saves values', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn(async (_values: RecordValues) => {})
+    const numericFields: FieldDefinition[] = [
+      { id: 'heat', label: '辛さ', type: 'number', required: false, visibleToViewer: true, order: 0, min: 0, max: 5, inputMethod: 'slider', step: 1 },
+      { id: 'rating', label: '段階', type: 'number', required: false, visibleToViewer: true, order: 1, min: 1, max: 5, inputMethod: 'stepSelect', step: 1 },
+    ]
+    render(<RecordForm fields={numericFields} initial={{ heat: 2 }} saving={false} onSave={onSave} />)
+    expect(screen.getByLabelText(/辛さ/)).toHaveAttribute('type', 'range')
+    await user.selectOptions(screen.getByLabelText(/段階/), '4')
+    await user.click(screen.getByRole('button', { name: '下書き保存' }))
+    expect(onSave).toHaveBeenCalledWith({ heat: 2, rating: 4 })
+  })
+
+  it('renders ordinary numeric input when inputMethod is unset', () => {
+    render(<RecordForm fields={fields} initial={{}} saving={false} onSave={vi.fn(async () => {})} />)
+    expect(screen.getByLabelText(/評価/)).toHaveAttribute('type', 'number')
+  })
 })

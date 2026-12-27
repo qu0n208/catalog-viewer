@@ -113,6 +113,32 @@ describe('definition routes', () => {
     ])
   })
 
+  it('saves numeric input method and rejects slider without max', async () => {
+    const app = createTestApp(createMemoryRepository())
+    const document = sampleDocument()
+    document.recordTypes.parent.fields[1] = {
+      ...document.recordTypes.parent.fields[1]!,
+      inputMethod: 'stepSelect',
+      step: 0.5,
+    }
+    const ok = await app.request('/definition', {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 0, document }),
+    })
+    expect(ok.status).toBe(200)
+    const invalid = sampleDocument()
+    invalid.recordTypes.parent.fields[1] = {
+      ...invalid.recordTypes.parent.fields[1]!,
+      inputMethod: 'slider',
+      max: undefined,
+    }
+    const rejected = await app.request('/definition', {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 1, document: invalid }),
+    })
+    expect(rejected.status).toBe(400)
+  })
+
   it('rejects a save based on a stale version as a conflict', async () => {
     const app = createTestApp(createMemoryRepository())
     const document = sampleDocument()
