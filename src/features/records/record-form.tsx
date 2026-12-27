@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import type { FieldDefinition } from '@/features/definition/schema'
 
 import { uploadImage } from './api'
-import { isImageKey, isLocationValue, type RecordValue, type RecordValues } from './schema'
+import { isImageKey, isLocationValue, type RecordValue, type RecordValues, type TagSuggestions } from './schema'
 
 interface ImageReference { key: string; alt: string }
 
@@ -16,6 +16,7 @@ interface RecordFormProps {
   initial: RecordValues
   saving: boolean
   onSave: (values: RecordValues) => Promise<void>
+  tagSuggestions?: TagSuggestions
 }
 
 /** Form text state per field; converted to typed values on save. */
@@ -88,10 +89,14 @@ function toValues(
         values[field.id] = raw === 'true'
         break
       case 'tags':
-        values[field.id] = raw
-          .split(',')
-          .map((tag) => tag.trim())
-          .filter((tag) => tag !== '')
+        values[field.id] = [
+          ...new Set(
+            raw
+              .split(',')
+              .map((tag) => tag.trim())
+              .filter((tag) => tag !== ''),
+          ),
+        ]
         break
       case 'datetime':
         values[field.id] = new Date(raw).toISOString()
@@ -108,7 +113,7 @@ function toValues(
  * may be incomplete: required checks run at publish time, while the
  * API enforces type and range on every save.
  */
-export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps) {
+export function RecordForm({ fields, initial, saving, onSave, tagSuggestions }: RecordFormProps) {
   const { t } = useTranslation()
   const sorted = [...fields].sort((a, b) => a.order - b.order)
   const [state, setState] = useState<FormState>(() => toFormState(sorted, initial))
@@ -267,6 +272,39 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
                 <option value="true">{t('records.yes')}</option>
                 <option value="false">{t('records.no')}</option>
               </select>
+            ) : field.type === 'tags' ? (
+              <div className="flex flex-col gap-2">
+                <Input
+                  id={inputId}
+                  type="text"
+                  value={value}
+                  placeholder={t('records.tagsPlaceholder')}
+                  onChange={(event) => set(field.id, event.target.value)}
+                />
+                {(tagSuggestions?.[field.id] ?? []).length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-sm text-muted-foreground">{t('records.existingTags')}</span>
+                    {(tagSuggestions?.[field.id] ?? []).map((candidate) => {
+                      const selected = value.split(',').map((tag) => tag.trim()).includes(candidate.value)
+                      return (
+                        <Button
+                          key={candidate.value}
+                          type="button"
+                          variant={selected ? 'secondary' : 'outline'}
+                          size="sm"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            const current = value.split(',').map((tag) => tag.trim()).filter(Boolean)
+                            set(field.id, (selected ? current.filter((tag) => tag !== candidate.value) : [...current, candidate.value]).join(', '))
+                          }}
+                        >
+                          {candidate.value} ({candidate.count})
+                        </Button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             ) : (
               <Input
                 id={inputId}
@@ -290,7 +328,6 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
                     : undefined
                 }
                 maxLength={field.type === 'string' ? field.maxLength : undefined}
-                placeholder={field.type === 'tags' ? t('records.tagsPlaceholder') : undefined}
                 onChange={(event) => set(field.id, event.target.value)}
               />
             )}

@@ -852,4 +852,30 @@ describe('validateRecordValues', () => {
       ]),
     )
   })
+  it('lists existing tag candidates per field and keeps free input working', async () => {
+    const app = createTestApp()
+    const create = async (tags: string[]) => {
+      const res = await app.request('/records', { method: 'POST', headers: adminHeaders, body: JSON.stringify({ values: { name: '店', tags } }) })
+      expect(res.status).toBe(201)
+      return (await res.json()) as StoredRecord
+    }
+    await create(['辛い', '駅近', '辛い'])
+    await create(['辛い', '安い'])
+    const deleted = await create(['削除済みのみ'])
+    await app.request(`/records/${deleted.id}/delete`, { method: 'POST', headers: adminHeaders })
+
+    const unauthenticated = await app.request('/records/tags?recordType=parent')
+    expect(unauthenticated.status).toBe(401)
+    const res = await app.request('/records/tags?recordType=parent', { headers: adminHeaders })
+    expect(res.status).toBe(200)
+    await expect(res.json()).resolves.toEqual({
+      tags: { tags: [{ value: '辛い', count: 2 }, { value: '安い', count: 1 }, { value: '駅近', count: 1 }] },
+    })
+    // A brand-new free-input tag still saves and then becomes a candidate.
+    await create(['新規'])
+    const after = await app.request('/records/tags', { headers: adminHeaders })
+    const body = (await after.json()) as { tags: Record<string, { value: string }[]> }
+    expect(body.tags.tags?.map((tag) => tag.value)).toContain('新規')
+  })
+
 })

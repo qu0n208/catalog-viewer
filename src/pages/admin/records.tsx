@@ -13,6 +13,7 @@ import {
   useRecordStatusAction,
   useRestoreRecordVersion,
   useSaveRecord,
+  useTagSuggestions,
   type RecordStatusAction,
 } from '@/features/records/api'
 import { RecordForm } from '@/features/records/record-form'
@@ -232,6 +233,8 @@ function RecordEditor({ id }: { id?: string }) {
   const record = useRecord(id ?? '')
   const children = useRecords({ parentId: id ?? '' }, id !== undefined)
   const saveRecord = useSaveRecord()
+  const tagRecordType = id ? record.data?.recordType : parentIdParam ? 'child' : 'parent'
+  const tagSuggestions = useTagSuggestions(tagRecordType ?? 'parent', tagRecordType !== undefined)
   const { toast } = useToast()
 
   const onSave = async (values: RecordValues) => {
@@ -309,6 +312,7 @@ function RecordEditor({ id }: { id?: string }) {
                     initial={recordData.values}
                     saving={saveRecord.isPending}
                     onSave={onSave}
+                    tagSuggestions={tagSuggestions.data?.tags}
                   />
                   {recordData.recordType === 'parent' &&
                     definitionData.document.recordTypes.child && (
@@ -371,6 +375,7 @@ function RecordEditor({ id }: { id?: string }) {
               initial={{}}
               saving={saveRecord.isPending}
               onSave={onSave}
+              tagSuggestions={tagSuggestions.data?.tags}
             />
           )
         }

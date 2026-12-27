@@ -75,3 +75,8 @@ export type RecordHistoryEntry = z.infer<typeof recordHistoryEntrySchema>
 export const recordHistorySchema = z.object({
   history: z.array(recordHistoryEntrySchema),
 })
+
+export const tagSuggestionsSchema = z.object({
+  tags: z.record(z.string(), z.array(z.object({ value: z.string(), count: z.number().int().min(1) }))),
+})
+export type TagSuggestions = z.infer<typeof tagSuggestionsSchema>['tags']

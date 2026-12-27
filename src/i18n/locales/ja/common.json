@@ -232,7 +232,8 @@
     "restored": "過去の版を新しい版として適用しました。",
     "conflict": "他の保存で更新されています。再読み込みして編集し直してください。",
     "latitude": "緯度",
-    "longitude": "経度"
+    "longitude": "経度",
+    "existingTags": "既存タグ:"
   },
   "viewer": {
     "empty": "公開されているレコードがありません。",
