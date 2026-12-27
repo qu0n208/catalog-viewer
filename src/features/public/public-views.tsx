@@ -46,7 +46,7 @@ function FieldRows({
                 {images.map((image) => (
                   <img
                     key={image.key}
-                    src={`/api/images/${image.key}`}
+                    src={`/api/images/${encodeURIComponent(image.key)}`}
                     alt={image.alt}
                     loading="lazy"
                     className="max-h-48 rounded object-cover"

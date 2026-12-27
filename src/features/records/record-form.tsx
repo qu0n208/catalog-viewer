@@ -130,7 +130,7 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
                 {(images[field.id] ?? []).map((image, index) => (
                   <div key={image.key} className="flex items-center gap-2">
                     <img
-                      src={isImageKey(image.key) ? `/api/images/${image.key}` : undefined}
+                      src={isImageKey(image.key) ? `/api/images/${encodeURIComponent(image.key)}` : undefined}
                       alt={image.alt}
                       className="h-16 w-16 rounded object-cover"
                     />
