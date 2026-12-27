@@ -146,6 +146,34 @@ function FieldEditor({
               onChange={(e) => update({ unit: e.target.value || undefined })}
             />
           </div>
+          <div className="flex w-40 flex-col gap-1">
+            <Label htmlFor={`${prefix}-inputMethod`}>{t('definition.inputMethod')}</Label>
+            <select
+              id={`${prefix}-inputMethod`}
+              className="h-9 rounded-md border bg-transparent px-2 text-sm"
+              value={field.inputMethod ?? 'input'}
+              onChange={(e) =>
+                update({ inputMethod: e.target.value as FieldDefinition['inputMethod'] })
+              }
+            >
+              <option value="input">{t('definition.inputMethodInput')}</option>
+              <option value="slider">{t('definition.inputMethodSlider')}</option>
+              <option value="stepSelect">{t('definition.inputMethodStepSelect')}</option>
+            </select>
+          </div>
+          {(field.inputMethod === 'slider' || field.inputMethod === 'stepSelect') && (
+            <div className="flex w-32 flex-col gap-1">
+              <Label htmlFor={`${prefix}-step`}>{t('definition.step')}</Label>
+              <Input
+                id={`${prefix}-step`}
+                type="number"
+                min={0}
+                step="any"
+                value={field.step ?? ''}
+                onChange={(e) => update({ step: numberOrUndefined(e.target.value) })}
+              />
+            </div>
+          )}
         </div>
       )}
       {field.type === 'choice' && (

@@ -852,6 +852,15 @@ describe('validateRecordValues', () => {
       ]),
     )
   })
+  it('validates slider/step values against the defined step', () => {
+    const fields = sampleDocument().recordTypes.parent.fields.map((field) =>
+      field.id === 'score' ? { ...field, inputMethod: 'stepSelect' as const, step: 0.5 } : field,
+    )
+    expect(validateRecordValues(fields, { score: 4.5 })).toEqual([])
+    expect(validateRecordValues(fields, { score: 4.3 })).toEqual([
+      expect.objectContaining({ fieldId: 'score', code: 'out_of_range' }),
+    ])
+  })
   it('lists existing tag candidates per field and keeps free input working', async () => {
     const app = createTestApp()
     const create = async (tags: string[]) => {

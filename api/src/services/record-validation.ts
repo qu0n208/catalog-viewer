@@ -96,6 +96,20 @@ function validateValue(
       if (field.max !== undefined && value > field.max) {
         issues.push({ fieldId: field.id, code: 'out_of_range', message: `Must be at most ${field.max}` })
       }
+      if (
+        field.step !== undefined &&
+        (field.inputMethod === 'slider' || field.inputMethod === 'stepSelect')
+      ) {
+        const base = field.min ?? 0
+        const steps = (value - base) / field.step
+        if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+          issues.push({
+            fieldId: field.id,
+            code: 'out_of_range',
+            message: `Must be in increments of ${field.step}`,
+          })
+        }
+      }
       if (field.decimalPlaces !== undefined) {
         const factor = 10 ** field.decimalPlaces
         if (Math.abs(value * factor - Math.round(value * factor)) > 1e-9) {

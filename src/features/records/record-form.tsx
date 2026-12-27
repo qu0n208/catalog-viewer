@@ -108,6 +108,14 @@ function toValues(
   return values
 }
 
+function stepOptions(field: FieldDefinition): number[] {
+  const min = field.min ?? 0
+  const max = field.max ?? min
+  const step = field.step ?? (field.decimalPlaces !== undefined ? 10 ** -field.decimalPlaces : 1)
+  const count = Math.min(1001, Math.floor((max - min) / step + 1e-9) + 1)
+  return Array.from({ length: count }, (_, i) => Number((min + i * step).toFixed(10)))
+}
+
 /**
  * Dynamic form generated from the parent field definitions. Drafts
  * may be incomplete: required checks run at publish time, while the
@@ -239,6 +247,39 @@ export function RecordForm({ fields, initial, saving, onSave, tagSuggestions }: 
                   <p className="text-sm text-destructive">{t('records.imageUploadFailed')}</p>
                 )}
               </div>
+            ) : field.type === 'number' && field.inputMethod === 'slider' ? (
+              <div className="flex items-center gap-3">
+                <input
+                  id={inputId}
+                  type="range"
+                  className="flex-1"
+                  min={field.min ?? 0}
+                  max={field.max ?? 100}
+                  step={field.step ?? (field.decimalPlaces !== undefined ? 10 ** -field.decimalPlaces : 1)}
+                  value={value === '' ? (field.min ?? 0) : value}
+                  onChange={(event) => set(field.id, event.target.value)}
+                />
+                <output>{value}</output>
+                {value !== '' && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => set(field.id, '')}>
+                    ×
+                  </Button>
+                )}
+              </div>
+            ) : field.type === 'number' && field.inputMethod === 'stepSelect' ? (
+              <select
+                id={inputId}
+                className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                value={value}
+                onChange={(event) => set(field.id, event.target.value)}
+              >
+                <option value="" />
+                {stepOptions(field).map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
             ) : field.type === 'string' && (field.maxLength === undefined || field.maxLength > 200) ? (
               <textarea
                 id={inputId}
