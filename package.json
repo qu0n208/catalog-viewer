@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.4",
-    "@hookform/resolvers": "^7.0.22",
+    "@hookform/resolvers": "^7.0.24",
     "@radix-ui/react-label": "^2.1.21",
     "@radix-ui/react-slot": "^1.5.3",
     "@tanstack/react-query": "^5.108.9",
@@ -42,7 +42,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.94.0",
-    "react-i18next": "^18.0.3",
+    "react-i18next": "^18.0.4",
     "react-router": "^8.5.5",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
