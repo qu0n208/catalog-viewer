@@ -3,10 +3,10 @@ import type { LoginState, StoredUser, UserRepository } from '../db/users.js'
 /** In-memory user repository with the same semantics as the SQL one. */
 export function createMemoryUserRepository(): UserRepository & {
   stored: StoredUser[]
-  sessions: Map<string, { userId: string; expiresAt: string }>
+  sessions: Map<string, { userId: string; expiresAt: string; lastSeenAt: string }>
 } {
   const stored: StoredUser[] = []
-  const sessions = new Map<string, { userId: string; expiresAt: string }>()
+  const sessions = new Map<string, { userId: string; expiresAt: string; lastSeenAt: string }>()
   const loginStates = new Map<string, LoginState>()
   const now = () => new Date().toISOString()
   const find = (predicate: (user: StoredUser) => boolean) =>
@@ -91,11 +91,13 @@ export function createMemoryUserRepository(): UserRepository & {
       return stored.filter((user) => user.role === 'admin' && user.status === 'active').length
     },
     async createSession(tokenHash, userId, expiresAt) {
-      sessions.set(tokenHash, { userId, expiresAt })
+      sessions.set(tokenHash, { userId, expiresAt, lastSeenAt: now() })
     },
     async getSessionUser(tokenHash) {
       const session = sessions.get(tokenHash)
       if (!session || new Date(session.expiresAt).getTime() <= Date.now()) return null
+      if (new Date(session.lastSeenAt).getTime() <= Date.now() - 24 * 60 * 60 * 1000) return null
+      session.lastSeenAt = now()
       const user = find((candidate) => candidate.id === session.userId)
       return user?.status === 'active' ? user : null
     },

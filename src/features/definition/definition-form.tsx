@@ -443,6 +443,26 @@ export function DefinitionForm({ initial, onSave, saving = false }: DefinitionFo
               <option value="own">{t('definition.editorScopeOwn')}</option>
             </select>
           </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="backup-frequency">{t('definition.backupFrequency')}</Label>
+            <select
+              id="backup-frequency"
+              className="h-9 w-64 rounded-md border bg-transparent px-2 text-sm"
+              value={document.operations.backupFrequency}
+              onChange={(e) =>
+                setDocument({
+                  ...document,
+                  operations: {
+                    ...document.operations,
+                    backupFrequency: e.target.value as 'weekly' | 'daily',
+                  },
+                })
+              }
+            >
+              <option value="weekly">{t('definition.backupWeekly')}</option>
+              <option value="daily">{t('definition.backupDaily')}</option>
+            </select>
+          </div>
         </CardContent>
       </Card>
 

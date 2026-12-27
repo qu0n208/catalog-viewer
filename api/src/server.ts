@@ -25,6 +25,7 @@ const app = createApp({
   definitions: database.definitions,
   records: database.records,
   users: database.users,
+  audit: database.audit,
   images: createS3ImageStore({
     endpoint: config.S3_ENDPOINT,
     region: config.S3_REGION,
@@ -56,14 +57,29 @@ const server = createServer(async (req, res) => {
       if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value)
     }
     const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+    const bodyLimit = new URL(url).pathname === '/images' ? 7 * 1024 * 1024 : 1024 * 1024
     const body = hasBody
-      ? await new Promise<Buffer>((resolve, reject) => {
+      ? await new Promise<Buffer | null>((resolve, reject) => {
           const chunks: Buffer[] = []
-          req.on('data', (chunk: Buffer) => chunks.push(chunk))
+          let size = 0
+          req.on('data', (chunk: Buffer) => {
+            size += chunk.length
+            if (size > bodyLimit) {
+              resolve(null)
+              req.destroy()
+              return
+            }
+            chunks.push(chunk)
+          })
           req.on('end', () => resolve(Buffer.concat(chunks)))
           req.on('error', reject)
         })
       : undefined
+    if (body === null) {
+      res.writeHead(413, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ message: 'Request body too large' }))
+      return
+    }
     const response = await app.fetch(
       new Request(url, { method: req.method, headers, body: body?.length ? body : undefined }),
     )

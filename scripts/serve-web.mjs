@@ -81,7 +81,7 @@ async function fetchPublic(apiPath) {
   const target = new URL(apiUpstream)
   target.pathname = parsed.pathname
   target.search = parsed.search
-  const response = await fetch(target)
+  const response = await fetch(target, { signal: AbortSignal.timeout(30_000) })
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`public API ${response.status}`)
   return response.json()
@@ -184,18 +184,35 @@ async function proxyApi(req, res, url) {
     }
   }
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+  // Same caps as the API: 1 MB JSON bodies, 7 MB image uploads.
+  const bodyLimit = url.pathname === '/api/images' ? 7 * 1024 * 1024 : 1024 * 1024
   const body = hasBody
     ? await new Promise((resolve, reject) => {
         const chunks = []
-        req.on('data', (chunk) => chunks.push(chunk))
+        let size = 0
+        req.on('data', (chunk) => {
+          size += chunk.length
+          if (size > bodyLimit) {
+            resolve(null)
+            req.destroy()
+            return
+          }
+          chunks.push(chunk)
+        })
         req.on('end', () => resolve(Buffer.concat(chunks)))
         req.on('error', reject)
       })
     : undefined
+  if (body === null) {
+    res.writeHead(413, headers)
+    res.end('request body too large')
+    return
+  }
   const response = await fetch(target, {
     method: req.method,
     headers,
     body: body?.length ? body : undefined,
+    signal: AbortSignal.timeout(30_000),
   })
   res.writeHead(response.status, Object.fromEntries(response.headers))
   res.end(Buffer.from(await response.arrayBuffer()))

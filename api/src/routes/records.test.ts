@@ -227,8 +227,17 @@ function createTestApp() {
         .filter((record) => !options.status || record.status === options.status)
         .filter((record) => !options.recordType || record.recordType === options.recordType)
         .filter((record) => !options.parentId || record.parentId === options.parentId)
+        .filter((record) => !options.createdBy || record.createdBy === options.createdBy)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      return options.limit === undefined ? all : all.slice(0, options.limit)
+      const offset = options.offset ?? 0
+      return options.limit === undefined ? all.slice(offset) : all.slice(offset, offset + options.limit)
+    },
+    async count(options = {}) {
+      return [...stored.values()]
+        .filter((record) => !options.status || record.status === options.status)
+        .filter((record) => !options.recordType || record.recordType === options.recordType)
+        .filter((record) => !options.parentId || record.parentId === options.parentId)
+        .filter((record) => !options.createdBy || record.createdBy === options.createdBy).length
     },
     async listHistory(id) {
       return [...(history.get(id) ?? [])].reverse()
@@ -886,5 +895,56 @@ describe('validateRecordValues', () => {
     const body = (await after.json()) as { tags: Record<string, { value: string }[]> }
     expect(body.tags.tags?.map((tag) => tag.value)).toContain('新規')
   })
-
+  it('pages the admin list with default 20 and at most 100', async () => {
+    const app = createTestApp()
+    for (let i = 0; i < 25; i += 1) {
+      const res = await app.request('/records', {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify({ values: { name: `店${i}` } }),
+      })
+      expect(res.status).toBe(201)
+    }
+    const first = (await (
+      await app.request('/records', { headers: adminHeaders })
+    ).json()) as { records: StoredRecord[]; total: number; page: number; pageSize: number }
+    expect(first.records).toHaveLength(20)
+    expect(first).toMatchObject({ total: 25, page: 1, pageSize: 20 })
+    const second = (await (
+      await app.request('/records?page=2', { headers: adminHeaders })
+    ).json()) as { records: StoredRecord[] }
+    expect(second.records).toHaveLength(5)
+    const capped = await app.request('/records?pageSize=101', { headers: adminHeaders })
+    expect(capped.status).toBe(400)
+  })
+  it('rejects tag counts and lengths over the limits', () => {
+    const fields = sampleDocument().recordTypes.parent.fields
+    const many = Array.from({ length: 21 }, (_, i) => `tag${i}`)
+    expect(validateRecordValues(fields, { tags: many })).toEqual([
+      expect.objectContaining({ fieldId: 'tags', code: 'out_of_range' }),
+    ])
+    expect(validateRecordValues(fields, { tags: ['x'.repeat(51)] })).toEqual([
+      expect.objectContaining({ fieldId: 'tags', code: 'too_long' }),
+    ])
+    expect(validateRecordValues(fields, { tags: ['x'.repeat(50)] })).toEqual([])
+  })
+  it('accepts only strict ISO datetimes with seconds and offset', () => {
+    const fields = [
+      {
+        id: 'at',
+        label: '日時',
+        type: 'datetime' as const,
+        required: false,
+        visibleToViewer: true,
+        order: 0,
+      },
+    ]
+    expect(validateRecordValues(fields, { at: '2026-12-27T21:00:00+09:00' })).toEqual([])
+    expect(validateRecordValues(fields, { at: '2026-12-27T12:00:00.000Z' })).toEqual([])
+    for (const loose of ['2026-12-27', '2026/12/27 21:00', '2026-12-27T21:00', '2026-12-27T21:00:00']) {
+      expect(validateRecordValues(fields, { at: loose })).toEqual([
+        expect.objectContaining({ fieldId: 'at', code: 'invalid_type' }),
+      ])
+    }
+  })
 })

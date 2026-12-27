@@ -16,8 +16,15 @@ import {
 
 export const recordKeys = {
   all: ['records'] as const,
-  list: (filter: { status?: RecordStatus; parentId?: string }) =>
-    ['records', 'list', filter.status ?? 'all', filter.parentId ?? ''] as const,
+  list: (filter: { status?: RecordStatus; parentId?: string; page?: number; pageSize?: number }) =>
+    [
+      'records',
+      'list',
+      filter.status ?? 'all',
+      filter.parentId ?? '',
+      filter.page ?? 1,
+      filter.pageSize ?? 20,
+    ] as const,
   detail: (id: string) => ['records', 'detail', id] as const,
   history: (id: string) => ['records', 'history', id] as const,
   tags: (recordType: RecordType) => ['records', 'tags', recordType] as const,
@@ -38,12 +45,14 @@ function devAdminHeaders(): Record<string, string> | undefined {
 }
 
 export function useRecords(
-  filter: { status?: RecordStatus; parentId?: string } = {},
+  filter: { status?: RecordStatus; parentId?: string; page?: number; pageSize?: number } = {},
   enabled = true,
 ) {
   const query = new URLSearchParams()
   if (filter.status) query.set('status', filter.status)
   if (filter.parentId) query.set('parentId', filter.parentId)
+  if (filter.page) query.set('page', String(filter.page))
+  if (filter.pageSize) query.set('pageSize', String(filter.pageSize))
   const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return useQuery({
     queryKey: recordKeys.list(filter),

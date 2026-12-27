@@ -146,13 +146,27 @@ export function createUserRepository(pool: Pool): UserRepository {
         [tokenHash, userId, expiresAt],
       )
     },
-    getSessionUser: (tokenHash) =>
-      one(
-        `SELECT ${columns.split(', ').map((c) => `u.${c}`).join(', ')}
-         FROM sessions s JOIN users u ON u.id = s.user_id
-         WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status = 'active'`,
+    async getSessionUser(tokenHash) {
+      // Absolute expiry (7 days) and idle expiry (24 hours without
+      // use) both apply; a valid session's last_seen_at is refreshed
+      // at most every five minutes to avoid a write per request.
+      const touched = await pool.query<{ user_id: string }>(
+        `UPDATE sessions
+            SET last_seen_at = CASE
+                  WHEN last_seen_at < now() - interval '5 minutes'
+                  THEN now() ELSE last_seen_at END
+          WHERE token_hash = $1 AND expires_at > now()
+            AND last_seen_at > now() - interval '24 hours'
+          RETURNING user_id`,
         [tokenHash],
-      ),
+      )
+      const userId = touched.rows[0]?.user_id
+      if (!userId) return null
+      return one(
+        `SELECT ${columns} FROM users WHERE id = $1 AND status = 'active'`,
+        [userId],
+      )
+    },
     async deleteSession(tokenHash) {
       await pool.query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash])
     },

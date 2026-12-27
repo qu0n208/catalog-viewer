@@ -52,6 +52,18 @@ describe('health route', () => {
   })
 })
 
+describe('request body limit', () => {
+  it('rejects JSON bodies over 1 MB with 413', async () => {
+    const app = createApp(okDeps)
+    const res = await app.request('/records', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ values: { name: 'x'.repeat(1024 * 1024) } }),
+    })
+    expect(res.status).toBe(413)
+  })
+})
+
 describe('OpenAPI document', () => {
   it('matches the committed document', () => {
     const committed = JSON.parse(readFileSync('docs/api/openapi.json', 'utf8')) as object

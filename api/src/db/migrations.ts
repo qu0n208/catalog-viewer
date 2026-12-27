@@ -127,6 +127,23 @@ const migrations: Migration[] = [
         ON records USING gin (values jsonb_path_ops)
     `,
   },
+  {
+    id: '0007_audit_logs_and_session_idle',
+    sql: `
+      ALTER TABLE sessions
+        ADD COLUMN last_seen_at timestamptz NOT NULL DEFAULT now();
+      CREATE TABLE audit_logs (
+        id text PRIMARY KEY,
+        actor_id text,
+        action text NOT NULL,
+        target_type text NOT NULL,
+        target_id text,
+        outcome text NOT NULL CHECK (outcome IN ('success', 'failure')),
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX audit_logs_created_at_idx ON audit_logs (created_at)
+    `,
+  },
 ]
 
 async function acquireMigrationLock(

@@ -58,7 +58,12 @@ export const recordSchema = z.object({
 })
 export type CatalogRecord = z.infer<typeof recordSchema>
 
-export const recordListSchema = z.object({ records: z.array(recordSchema) })
+export const recordListSchema = z.object({
+  records: z.array(recordSchema),
+  total: z.number().int().min(0),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1),
+})
 
 export const recordHistoryEntrySchema = z.object({
   recordId: z.string(),

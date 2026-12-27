@@ -179,6 +179,7 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
         '0004_record_history',
         '0005_users_sessions',
         '0006_record_search_indexes',
+        '0007_audit_logs_and_session_idle',
       ])
     })
   })

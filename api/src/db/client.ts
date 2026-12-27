@@ -1,4 +1,5 @@
 import { Pool } from 'pg'
+import { createAuditRepository, type AuditRepository } from './audit.js'
 import { createDefinitionRepository, type DefinitionRepository } from './definitions.js'
 import { runMigrations } from './migrations.js'
 import { createRecordRepository, type RecordRepository } from './records.js'
@@ -10,6 +11,7 @@ export interface Database {
   definitions: DefinitionRepository
   records: RecordRepository
   users: UserRepository
+  audit: AuditRepository
   close(): Promise<void>
 }
 
@@ -25,6 +27,7 @@ export function createDatabase(connectionString: string): Database {
     definitions: createDefinitionRepository(pool),
     records: createRecordRepository(pool),
     users: createUserRepository(pool),
+    audit: createAuditRepository(pool),
     async close() {
       await pool.end()
     },

@@ -9,6 +9,7 @@ function initialDocument(): DefinitionDocument {
   return {
     schemaVersion: 1,
     site: { name: '', description: '', searchInflow: true },
+    operations: { backupFrequency: 'weekly' },
     permissions: { editorScope: 'all' },
     recordTypes: { parent: { label: '店舗', fields: [] } },
     display: {

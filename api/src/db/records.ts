@@ -45,8 +45,10 @@ export interface RecordHistoryEntry {
 export interface ListRecordsOptions {
   status?: RecordStatus
   limit?: number
+  offset?: number
   recordType?: RecordType
   parentId?: string
+  createdBy?: string
 }
 
 export type RecordWriteResult = StoredRecord | 'conflict' | null
@@ -69,6 +71,8 @@ export interface RecordRepository {
   updateStatus(id: string, status: RecordStatus, actorId: string): Promise<StoredRecord | null>
   deleteWithChildren(id: string, actorId: string): Promise<StoredRecord | null>
   list(options?: ListRecordsOptions): Promise<StoredRecord[]>
+  /** Total matching list options (ignoring limit/offset), for paging. */
+  count?(options?: ListRecordsOptions): Promise<number>
   listHistory(id: string): Promise<RecordHistoryEntry[]>
   restoreVersion(id: string, version: number, actorId: string): Promise<RecordWriteResult>
   recover(id: string, actorId: string): Promise<RecordWriteResult>
@@ -342,17 +346,51 @@ export function createRecordRepository(pool: Pool): RecordRepository {
         params.push(options.parentId)
         conditions.push(`parent_id = $${params.length}`)
       }
+      if (options.createdBy) {
+        params.push(options.createdBy)
+        conditions.push(`created_by = $${params.length}`)
+      }
       const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
       let limitClause = ''
       if (options.limit !== undefined) {
         params.push(options.limit)
         limitClause = ` LIMIT $${params.length}`
       }
+      if (options.offset !== undefined) {
+        params.push(options.offset)
+        limitClause += ` OFFSET $${params.length}`
+      }
       const result = await pool.query(
         `SELECT ${columns} FROM records${where} ORDER BY updated_at DESC, id${limitClause}`,
         params,
       )
       return (result.rows as RecordRow[]).map(toRecord)
+    },
+    async count(options = {}) {
+      const conditions: string[] = []
+      const params: unknown[] = []
+      if (options.status) {
+        params.push(options.status)
+        conditions.push(`status = $${params.length}`)
+      }
+      if (options.recordType) {
+        params.push(options.recordType)
+        conditions.push(`record_type = $${params.length}`)
+      }
+      if (options.parentId) {
+        params.push(options.parentId)
+        conditions.push(`parent_id = $${params.length}`)
+      }
+      if (options.createdBy) {
+        params.push(options.createdBy)
+        conditions.push(`created_by = $${params.length}`)
+      }
+      const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+      const result = await pool.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM records${where}`,
+        params,
+      )
+      return Number(result.rows[0]?.count ?? 0)
     },
     async listHistory(id) {
       const result = await pool.query(

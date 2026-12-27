@@ -9,6 +9,7 @@ based on muse_frontend_template v0.6.0
 - [要件定義書](docs/requirements.md)
 - [アーキテクチャ設計](docs/design/architecture.md)
 - [データモデル定義](docs/design/data-model.md)
+- [非機能・運用設計](docs/design/operations.md)
 - [API](api/README.md)（層規約・環境変数・OpenAPI正本の生成）
 - [参照構成スモーク確認手順](docs/reference-smoke.md)
 

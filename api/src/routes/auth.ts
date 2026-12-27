@@ -11,6 +11,7 @@ import {
   type AuthConfig,
 } from '../services/auth.js'
 import { buildAuthorizationUrl, exchangeCode } from '../services/oidc.js'
+import { recordAudit, type AuditRepository } from '../db/audit.js'
 import {
   bindIdentity,
   createSession,
@@ -147,7 +148,7 @@ function safeReturnTo(value: string | undefined): string {
 
 export function registerAuthRoutes(
   app: OpenAPIHono,
-  deps: UserDependencies,
+  deps: UserDependencies & { audit?: AuditRepository },
   auth: AuthConfig,
 ): void {
   const fetchFn = auth.fetchFn ?? fetch
@@ -190,13 +191,34 @@ export function registerAuthRoutes(
         loginState.nonce,
       )
     } catch {
+      await recordAudit(deps, {
+        actorId: null,
+        action: 'auth.login',
+        targetType: 'user',
+        targetId: null,
+        outcome: 'failure',
+      })
       return c.json({ message: 'OIDC login failed' }, 401)
     }
     const user = await bindIdentity(deps, auth, identity)
     if (!user) {
+      await recordAudit(deps, {
+        actorId: null,
+        action: 'auth.login',
+        targetType: 'user',
+        targetId: null,
+        outcome: 'failure',
+      })
       return c.json({ message: 'This account has not been invited' }, 403)
     }
     const token = await createSession(deps, user.id)
+    await recordAudit(deps, {
+      actorId: user.id,
+      action: 'auth.login',
+      targetType: 'user',
+      targetId: user.id,
+      outcome: 'success',
+    })
     c.header('Set-Cookie', sessionCookie(token, auth))
     return c.redirect(safeReturnTo(loginState.returnTo), 302)
   })
@@ -234,6 +256,13 @@ export function registerAuthRoutes(
       return c.json({ message: 'Administrator role is required' }, 403)
     if (result.kind === 'conflict') return c.json({ message: result.message }, 409)
     if (result.kind !== 'ok') return c.json({ message: 'User not found' }, 409)
+    await recordAudit(deps, {
+      actorId: actor?.id ?? null,
+      action: 'user.invite',
+      targetType: 'user',
+      targetId: result.user.id,
+      outcome: 'success',
+    })
     return c.json(publicUser(result.user), 201)
   })
 
@@ -248,6 +277,13 @@ export function registerAuthRoutes(
       return c.json({ message: 'Administrator role is required' }, 403)
     if (result.kind === 'not_found') return c.json({ message: 'User not found' }, 404)
     if (result.kind === 'conflict') return c.json({ message: result.message }, 409)
+    await recordAudit(deps, {
+      actorId: actor?.id ?? null,
+      action: patch.disabled === true ? 'user.disable' : 'user.update',
+      targetType: 'user',
+      targetId: result.user.id,
+      outcome: 'success',
+    })
     return c.json(publicUser(result.user), 200)
   })
 }

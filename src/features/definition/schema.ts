@@ -62,6 +62,9 @@ export const definitionDocumentSchema = z.object({
     description: z.string().max(2000).default(''),
     searchInflow: z.boolean().default(true),
   }),
+  operations: z
+    .object({ backupFrequency: z.enum(['weekly', 'daily']).default('weekly') })
+    .default({ backupFrequency: 'weekly' }),
   permissions: z.object({
     editorScope: z.enum(['all', 'own']).default('all'),
     deleteScope: z.enum(['all', 'own']).optional(),

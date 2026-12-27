@@ -72,6 +72,31 @@ async function validate(
   return validateRecordValues(typeDefinition.fields, values, { requireRequired })
 }
 
+/** Removes duplicate tags (exact match after trim) before saving. */
+async function dedupeTags(
+  deps: RecordDependencies,
+  recordType: RecordType,
+  values: RecordValues,
+): Promise<RecordValues> {
+  const definition = await getDefinition(deps)
+  const fields = definition.document.recordTypes[recordType]?.fields ?? []
+  const result = { ...values }
+  for (const field of fields) {
+    if (field.type !== 'tags') continue
+    const value = result[field.id]
+    if (!Array.isArray(value)) continue
+    result[field.id] = [
+      ...new Set(
+        value
+          .filter((tag): tag is string => typeof tag === 'string')
+          .map((tag) => tag.trim())
+          .filter((tag) => tag !== ''),
+      ),
+    ]
+  }
+  return result
+}
+
 export interface CreateRecordInput {
   values: RecordValues
   recordType?: RecordType
@@ -128,7 +153,7 @@ export async function createRecord(
     id: crypto.randomUUID(),
     recordType,
     parentId,
-    values: input.values,
+    values: await dedupeTags(deps, recordType, input.values),
     createdBy: (actor as Actor).id,
   })
   return { kind: 'ok', record }
@@ -158,7 +183,12 @@ export async function updateRecord(
   if (expectedVersion !== undefined && existing.version !== expectedVersion) {
     return { kind: 'conflict' }
   }
-  const record = await deps.records.update(id, values, actor.id, expectedVersion)
+  const record = await deps.records.update(
+    id,
+    await dedupeTags(deps, existing.recordType, values),
+    actor.id,
+    expectedVersion,
+  )
   if (record === 'conflict') return { kind: 'conflict' }
   return record ? { kind: 'ok', record } : { kind: 'not_found' }
 }
@@ -231,21 +261,52 @@ export async function getRecord(
 }
 
 export type ListRecordsResult =
-  | { kind: 'ok'; records: StoredRecord[] }
+  | { kind: 'ok'; records: StoredRecord[]; total: number; page: number; pageSize: number }
   | { kind: 'unauthenticated' }
+
+/** Admin list paging: default 20, at most 100 per page. */
+export const ADMIN_LIST_DEFAULT_PAGE_SIZE = 20
+export const ADMIN_LIST_MAX_PAGE_SIZE = 100
 
 export async function listRecords(
   deps: RecordDependencies,
   actor: Actor | null,
-  filter: { status?: RecordStatus; recordType?: RecordType; parentId?: string } = {},
+  filter: {
+    status?: RecordStatus
+    recordType?: RecordType
+    parentId?: string
+    page?: number
+    pageSize?: number
+  } = {},
 ): Promise<ListRecordsResult> {
   if (!actor) return { kind: 'unauthenticated' }
-  const records = await deps.records.list(filter)
-  if (actor.role === 'admin') return { kind: 'ok', records }
-  const definition = await getDefinition(deps)
-  return definition.document.permissions.editorScope === 'all'
-    ? { kind: 'ok', records }
-    : { kind: 'ok', records: records.filter((record) => record.createdBy === actor.id) }
+  const page = Math.max(1, filter.page ?? 1)
+  const pageSize = Math.min(
+    ADMIN_LIST_MAX_PAGE_SIZE,
+    Math.max(1, filter.pageSize ?? ADMIN_LIST_DEFAULT_PAGE_SIZE),
+  )
+  let createdBy: string | undefined
+  if (actor.role !== 'admin') {
+    const definition = await getDefinition(deps)
+    if (definition.document.permissions.editorScope !== 'all') {
+      createdBy = actor.id
+    }
+  }
+  const options = {
+    status: filter.status,
+    recordType: filter.recordType,
+    parentId: filter.parentId,
+    createdBy,
+  }
+  const total = deps.records.count
+    ? await deps.records.count(options)
+    : (await deps.records.list(options)).length
+  const records = await deps.records.list({
+    ...options,
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+  })
+  return { kind: 'ok', records, total, page, pageSize }
 }
 
 export type RecordHistoryResult =
