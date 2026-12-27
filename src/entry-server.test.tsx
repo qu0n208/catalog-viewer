@@ -20,7 +20,7 @@ const site = {
   childFields: [],
   display: {
     list: { format: 'card', fields: [] },
-    detail: { fields: [] },
+    detail: { fields: [], graph: 'bar' },
     searchFields: [],
     filterFields: [],
     sortFields: [],
@@ -87,5 +87,27 @@ describe('viewer SSR', () => {
     const result = await renderViewer('/en', async () => ({ ...site, records: [] }))
     expect(result?.locale).toBe('en')
     expect(result?.appHtml).toContain('No published records yet.')
+  })
+
+  it('sets canonical/OGP meta and noindex from the search-inflow setting', async () => {
+    const list = await renderViewer('/?q=x', async () => ({ ...site, records: [record] }))
+    expect(list?.canonicalPath).toBe('/')
+    expect(list?.noindex).toBe(false)
+    expect(list?.ogType).toBe('website')
+
+    const offSite = { ...site, site: { ...site.site, searchInflow: false } }
+    const detail = await renderViewer('/records/record-1', async () => ({
+      ...offSite,
+      record,
+      children: [],
+      parent: null,
+    }))
+    expect(detail?.canonicalPath).toBe('/records/record-1')
+    expect(detail?.noindex).toBe(true)
+    expect(detail?.ogType).toBe('article')
+    expect(detail?.ogImagePath).toBeUndefined()
+
+    const missing = await renderViewer('/records/draft-1', async () => null)
+    expect(missing?.noindex).toBe(true)
   })
 })

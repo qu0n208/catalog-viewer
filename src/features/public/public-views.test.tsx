@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { FieldDefinition } from '@/features/definition/schema'
 
-import { PublicListView } from './public-views'
-import type { PublicList } from './schema'
+import { PublicDetailView, PublicListView } from './public-views'
+import type { PublicDetail, PublicList } from './schema'
 
 const fields: FieldDefinition[] = [
   { id: 'name', label: '店名', type: 'string', required: true, visibleToViewer: true, order: 0 },
@@ -42,7 +42,7 @@ function listData(format: PublicList['display']['list']['format']): PublicList {
     childFields,
     display: {
       list: { format, fields: [] },
-      detail: { fields: [] },
+      detail: { fields: [], graph: 'bar' },
       searchFields: [],
       filterFields: [],
       sortFields: [],
@@ -143,5 +143,79 @@ describe('PublicListView formats', () => {
       'href',
       '/?q=%E5%BA%97&page=3',
     )
+  })
+})
+
+describe('PublicDetailView chart and child comparison', () => {
+  function detailData(graph: PublicDetail['display']['detail']['graph']): PublicDetail {
+    const list = listData('card')
+    return {
+      ...list,
+      display: { ...list.display, detail: { fields: [], graph } },
+      childFields: [
+        ...childFields,
+        {
+          id: 'childScore',
+          label: '子評価',
+          type: 'number',
+          required: false,
+          visibleToViewer: true,
+          order: 1,
+          max: 5,
+        },
+      ],
+      record: list.records[0]!,
+      children: [
+        {
+          id: 'child-1',
+          recordType: 'child',
+          parentId: 'record-1',
+          values: { title: 'レビュー1', childScore: 4 },
+          updatedAt: '2026-12-20T00:00:00.000Z',
+        },
+        {
+          id: 'child-2',
+          recordType: 'child',
+          parentId: 'record-1',
+          values: { title: 'レビュー2', childScore: 2.5 },
+          updatedAt: '2026-12-20T00:00:00.000Z',
+        },
+      ],
+      parent: null,
+    }
+  }
+
+  it.each(['radar', 'bar', 'pie'] as const)(
+    'shows numeric fields as a %s chart and a table',
+    (graph) => {
+      render(
+        <MemoryRouter>
+          <PublicDetailView data={detailData(graph)} locale="ja" />
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('img', { name: '数値項目' })).toBeInTheDocument()
+      expect(screen.getByRole('rowheader', { name: '評価' })).toBeInTheDocument()
+    },
+  )
+
+  it('hides the chart when the graph format is none', () => {
+    render(
+      <MemoryRouter>
+        <PublicDetailView data={detailData('none')} locale="ja" />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('img', { name: '数値項目' })).not.toBeInTheDocument()
+  })
+
+  it('compares child numeric values in a table', () => {
+    render(
+      <MemoryRouter>
+        <PublicDetailView data={detailData('bar')} locale="ja" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('子レコードの数値比較')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: '子評価' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '2.5' })).toBeInTheDocument()
   })
 })

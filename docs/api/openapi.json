@@ -476,10 +476,21 @@
                           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
                         },
                         "default": []
+                      },
+                      "graph": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "radar",
+                          "bar",
+                          "pie"
+                        ],
+                        "default": "bar"
                       }
                     },
                     "default": {
-                      "fields": []
+                      "fields": [],
+                      "graph": "bar"
                     }
                   },
                   "searchFields": {
@@ -519,7 +530,8 @@
                     "fields": []
                   },
                   "detail": {
-                    "fields": []
+                    "fields": [],
+                    "graph": "bar"
                   },
                   "searchFields": [],
                   "filterFields": [],
@@ -1053,10 +1065,21 @@
                       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
                     },
                     "default": []
+                  },
+                  "graph": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "radar",
+                      "bar",
+                      "pie"
+                    ],
+                    "default": "bar"
                   }
                 },
                 "default": {
-                  "fields": []
+                  "fields": [],
+                  "graph": "bar"
                 }
               },
               "searchFields": {
@@ -1096,7 +1119,8 @@
                 "fields": []
               },
               "detail": {
-                "fields": []
+                "fields": [],
+                "graph": "bar"
               },
               "searchFields": [],
               "filterFields": [],
@@ -1891,10 +1915,20 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "graph": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "radar",
+                      "bar",
+                      "pie"
+                    ]
                   }
                 },
                 "required": [
-                  "fields"
+                  "fields",
+                  "graph"
                 ]
               },
               "searchFields": {
@@ -2049,6 +2083,36 @@
           "parentId",
           "values",
           "updatedAt"
+        ]
+      },
+      "PublicSitemap": {
+        "type": "object",
+        "properties": {
+          "searchInflow": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "updatedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "searchInflow",
+          "entries"
         ]
       },
       "PublicRecordDetail": {
@@ -2501,10 +2565,20 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "graph": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "radar",
+                      "bar",
+                      "pie"
+                    ]
                   }
                 },
                 "required": [
-                  "fields"
+                  "fields",
+                  "graph"
                 ]
               },
               "searchFields": {
@@ -3789,6 +3863,22 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicRecordList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/sitemap": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Published record ids for the sitemap; empty when search inflow is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSitemap"
                 }
               }
             }

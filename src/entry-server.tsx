@@ -13,13 +13,21 @@ import {
 } from './features/public/schema'
 import enCatalog from './i18n/locales/en/common.json'
 import jaCatalog from './i18n/locales/ja/common.json'
-import { localeFromPathname, stripLocalePrefix, type Locale } from './i18n/locale'
+import { localeFromPathname, localizedPath, stripLocalePrefix, type Locale } from './i18n/locale'
+import { isImageKey } from './features/records/schema'
 
 export interface ViewerRenderResult {
   status: number
   locale: Locale
   title: string
   description: string
+  /** Canonical path (no query); serve-web makes it absolute. */
+  canonicalPath: string
+  /** Search inflow off (or 404): emit noindex. */
+  noindex: boolean
+  ogType: 'website' | 'article'
+  /** First record image path for og:image; absent = no image meta. */
+  ogImagePath?: string
   appHtml: string
   initialData: ViewerInitialData
 }
@@ -88,6 +96,9 @@ export async function renderViewer(
       locale,
       title: data.site.name || data.parentLabel,
       description: data.site.description,
+      canonicalPath: localizedPath('/', locale),
+      noindex: !data.site.searchInflow,
+      ogType: 'website',
       appHtml: await renderApp(pathname, locale, initialData),
       initialData,
     }
@@ -103,12 +114,26 @@ export async function renderViewer(
       locale,
       title: catalogs[locale].notFound.title,
       description: '',
+      canonicalPath: pathname.split('?')[0] ?? pathname,
+      noindex: true,
+      ogType: 'website',
       appHtml,
       initialData,
     }
   }
   const data = publicDetailSchema.parse(raw)
   const heading = headingValue(data.fields, data.record)
+  const ogImageKey = data.fields
+    .filter((field) => field.type === 'image')
+    .flatMap((field) => {
+      const value = data.record.values[field.id]
+      return Array.isArray(value)
+        ? value.filter(
+            (image): image is { key: string; alt: string } =>
+              typeof image === 'object' && image !== null && 'key' in image && isImageKey(image.key),
+          )
+        : []
+    })[0]?.key
   const siteName = data.site.name || data.parentLabel
   const initialData: ViewerInitialData = { kind: 'detail', data }
   return {
@@ -116,6 +141,12 @@ export async function renderViewer(
     locale,
     title: siteName ? `${heading} | ${siteName}` : heading,
     description: data.site.description,
+    canonicalPath: localizedPath(`/records/${encodeURIComponent(data.record.id)}`, locale),
+    noindex: !data.site.searchInflow,
+    ogType: 'article',
+    ...(ogImageKey
+      ? { ogImagePath: `/api/images/${encodeURIComponent(ogImageKey)}` }
+      : {}),
     appHtml: await renderApp(pathname, locale, initialData),
     initialData,
   }

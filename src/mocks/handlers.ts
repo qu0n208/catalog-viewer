@@ -23,7 +23,7 @@ const publicSite = {
   childFields: [],
   display: {
     list: { format: 'card', fields: [] },
-    detail: { fields: [] },
+    detail: { fields: [], graph: 'bar' },
     searchFields: [],
     filterFields: [],
     sortFields: [],

@@ -28,7 +28,10 @@ const publicSiteShape = {
       format: z.enum(['card', 'table', 'map', 'miniGraph', 'numericBar', 'tree']),
       fields: z.array(z.string()),
     }),
-    detail: z.object({ fields: z.array(z.string()) }),
+    detail: z.object({
+      fields: z.array(z.string()),
+      graph: z.enum(['none', 'radar', 'bar', 'pie']).default('bar'),
+    }),
     searchFields: z.array(z.string()),
     filterFields: z.array(z.string()),
     sortFields: z.array(z.string()),

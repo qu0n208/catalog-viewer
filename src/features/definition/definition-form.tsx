@@ -332,7 +332,7 @@ export function DefinitionForm({ initial, onSave, saving = false }: DefinitionFo
       display: {
         ...document.display,
         list: { ...document.display.list, fields: keep(document.display.list.fields) },
-        detail: { fields: keep(document.display.detail.fields) },
+        detail: { ...document.display.detail, fields: keep(document.display.detail.fields) },
         searchFields: keep(document.display.searchFields),
         filterFields: keep(document.display.filterFields),
         sortFields: keep(document.display.sortFields),
@@ -499,6 +499,32 @@ export function DefinitionForm({ initial, onSave, saving = false }: DefinitionFo
                   </option>
                 ),
               )}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="detail-graph">{t('definition.detailGraph')}</Label>
+            <select
+              id="detail-graph"
+              className="h-9 w-64 rounded-md border bg-transparent px-2 text-sm"
+              value={document.display.detail.graph}
+              onChange={(e) =>
+                setDocument({
+                  ...document,
+                  display: {
+                    ...document.display,
+                    detail: {
+                      ...document.display.detail,
+                      graph: e.target.value as DefinitionDocument['display']['detail']['graph'],
+                    },
+                  },
+                })
+              }
+            >
+              {(['none', 'radar', 'bar', 'pie'] as const).map((graph) => (
+                <option key={graph} value={graph}>
+                  {t(`definition.graph.${graph}`)}
+                </option>
+              ))}
             </select>
           </div>
           <p className="text-sm text-muted-foreground">{t('definition.displayHint')}</p>

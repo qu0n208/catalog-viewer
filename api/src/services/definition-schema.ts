@@ -134,15 +134,17 @@ export const definitionDocumentBaseSchema = z.object({
         detail: z
           .object({
             fields: z.array(idSchema).default([]),
+            // Chart for the record's numeric fields on the detail page.
+            graph: z.enum(['none', 'radar', 'bar', 'pie']).default('bar'),
           })
-          .default({ fields: [] }),
+          .default({ fields: [], graph: 'bar' }),
         searchFields: z.array(idSchema).default([]),
         filterFields: z.array(idSchema).default([]),
         sortFields: z.array(idSchema).default([]),
       })
       .default({
         list: { format: 'card', fields: [] },
-        detail: { fields: [] },
+        detail: { fields: [], graph: 'bar' },
         searchFields: [],
         filterFields: [],
         sortFields: [],
@@ -190,7 +192,7 @@ export function defaultDefinitionDocument(): DefinitionDocument {
     },
     display: {
       list: { format: 'card', fields: [] },
-      detail: { fields: [] },
+      detail: { fields: [], graph: 'bar' },
       searchFields: [],
       filterFields: [],
       sortFields: [],
