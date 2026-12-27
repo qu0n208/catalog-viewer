@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import type { FieldDefinition } from '@/features/definition/schema'
 
 import { uploadImage } from './api'
-import type { RecordValue, RecordValues } from './schema'
+import { isImageKey, type RecordValue, type RecordValues } from './schema'
 
 interface ImageReference { key: string; alt: string }
 
@@ -130,7 +130,7 @@ export function RecordForm({ fields, initial, saving, onSave }: RecordFormProps)
                 {(images[field.id] ?? []).map((image, index) => (
                   <div key={image.key} className="flex items-center gap-2">
                     <img
-                      src={`/api/images/${image.key}`}
+                      src={isImageKey(image.key) ? `/api/images/${image.key}` : undefined}
                       alt={image.alt}
                       className="h-16 w-16 rounded object-cover"
                     />

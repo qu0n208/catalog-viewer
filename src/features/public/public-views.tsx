@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { FieldDefinition } from '@/features/definition/schema'
+import { isImageKey } from '@/features/records/schema'
 import { localizedPath, type Locale } from '@/i18n/locale'
 
 import { displayFields, formatValue, headingValue } from './format'
@@ -27,7 +28,9 @@ function FieldRows({
       }),
       images:
         field.type === 'image' && Array.isArray(record.values[field.id])
-          ? (record.values[field.id] as { key: string; alt: string }[])
+          ? (record.values[field.id] as { key: string; alt: string }[]).filter((image) =>
+              isImageKey(image.key),
+            )
           : [],
     }))
     .filter((row) => row.text !== '' || row.images.length > 0)
