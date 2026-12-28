@@ -137,7 +137,7 @@ const columns =
 const historyColumns =
   'record_id, version, record_type, parent_id, status, values, created_by, created_at'
 
-async function inTransaction<T>(
+export async function inTransaction<T>(
   pool: Pool,
   run: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
@@ -246,6 +246,25 @@ async function recoverChildren(
       snapshot
         ? { values: snapshot.values, status: snapshot.status, parentId }
         : { values: child.values, status: 'draft', parentId },
+      actorId,
+    )
+  }
+}
+
+/** Applies value rewrites on an existing transaction client, so a
+ * caller can commit them together with other writes (definition save). */
+export async function rewriteValuesWithClient(
+  client: PoolClient,
+  updates: { id: string; values: RecordValues }[],
+  actorId: string,
+): Promise<void> {
+  for (const update of updates) {
+    const current = await selectRecord(client, update.id, true)
+    if (!current) continue
+    await applySnapshot(
+      client,
+      current,
+      { values: update.values, status: current.status, parentId: current.parentId },
       actorId,
     )
   }
@@ -462,18 +481,9 @@ export function createRecordRepository(pool: Pool): RecordRepository {
     },
     async rewriteValues(updates, actorId) {
       if (updates.length === 0) return
-      await inTransaction(pool, async (client) => {
-        for (const update of updates) {
-          const current = await selectRecord(client, update.id, true)
-          if (!current) continue
-          await applySnapshot(
-            client,
-            current,
-            { values: update.values, status: current.status, parentId: current.parentId },
-            actorId,
-          )
-        }
-      })
+      await inTransaction(pool, (client) =>
+        rewriteValuesWithClient(client, updates, actorId),
+      )
     },
   }
 }

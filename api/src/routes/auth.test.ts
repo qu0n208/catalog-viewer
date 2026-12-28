@@ -77,6 +77,10 @@ function createTestApp(options: { initialAdminEmail?: string } = {}) {
         document = next
         return 2
       },
+      saveWithRewrites: async (_expected, next) => {
+        document = next
+        return 2
+      },
     },
     records: {
       create: async (record) => {

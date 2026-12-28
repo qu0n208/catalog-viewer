@@ -1,4 +1,9 @@
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
+import {
+  inTransaction,
+  rewriteValuesWithClient,
+  type RecordValues,
+} from './records.js'
 import type { DefinitionDocument } from '../services/definition-schema.js'
 
 export interface StoredDefinition {
@@ -18,6 +23,35 @@ export interface DefinitionRepository {
     document: DefinitionDocument,
     createdBy: string,
   ): Promise<number | null>
+  /**
+   * Like `save`, but applies existing-record value rewrites in the
+   * same transaction: either the new definition version and every
+   * rewrite commit together, or (on failure or version conflict)
+   * neither does.
+   */
+  saveWithRewrites(
+    expectedVersion: number,
+    document: DefinitionDocument,
+    rewrites: { id: string; values: RecordValues }[],
+    createdBy: string,
+  ): Promise<number | null>
+}
+
+async function insertDefinition(
+  client: PoolClient,
+  expectedVersion: number,
+  document: DefinitionDocument,
+  createdBy: string,
+): Promise<number | null> {
+  const result = await client.query(
+    `INSERT INTO metadata_definitions (version, document, created_by)
+     SELECT $1, $2::jsonb, $3
+     WHERE (SELECT COALESCE(MAX(version), 0) FROM metadata_definitions) = $4
+     RETURNING version`,
+    [expectedVersion + 1, JSON.stringify(document), createdBy, expectedVersion],
+  )
+  const row = result.rows[0] as { version: number } | undefined
+  return row ? row.version : null
 }
 
 export function createDefinitionRepository(pool: Pool): DefinitionRepository {
@@ -30,15 +64,25 @@ export function createDefinitionRepository(pool: Pool): DefinitionRepository {
       return row ?? null
     },
     async save(expectedVersion, document, createdBy) {
-      const result = await pool.query(
-        `INSERT INTO metadata_definitions (version, document, created_by)
-         SELECT $1, $2::jsonb, $3
-         WHERE (SELECT COALESCE(MAX(version), 0) FROM metadata_definitions) = $4
-         RETURNING version`,
-        [expectedVersion + 1, JSON.stringify(document), createdBy, expectedVersion],
-      )
-      const row = result.rows[0] as { version: number } | undefined
-      return row ? row.version : null
+      const client = await pool.connect()
+      try {
+        return await insertDefinition(client, expectedVersion, document, createdBy)
+      } finally {
+        client.release()
+      }
+    },
+    async saveWithRewrites(expectedVersion, document, rewrites, createdBy) {
+      return inTransaction(pool, async (client) => {
+        const version = await insertDefinition(
+          client,
+          expectedVersion,
+          document,
+          createdBy,
+        )
+        if (version === null) return null
+        await rewriteValuesWithClient(client, rewrites, createdBy)
+        return version
+      })
     },
   }
 }

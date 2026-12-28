@@ -45,6 +45,69 @@ describe.skipIf(!enabled)('database (real PostgreSQL)', () => {
     })
   })
 
+  it('commits definition save and value rewrites together, or neither', async () => {
+    const id = `test-atomic-${Date.now()}`
+    await database.records.create({
+      id,
+      recordType: 'parent',
+      parentId: null,
+      values: { name: '店A', genre: 'curry' },
+      createdBy: 'test',
+    })
+    const before = await database.definitions.getLatest()
+    const expected = before?.version ?? 0
+    const document = defaultDefinitionDocument()
+    document.site.name = '原子性テスト'
+
+    // Failure injected during the rewrite (unserializable values)
+    // rolls the definition insert back with it.
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    await expect(
+      database.definitions.saveWithRewrites(
+        expected,
+        document,
+        [{ id, values: circular as never }],
+        'test',
+      ),
+    ).rejects.toThrow()
+    await expect(database.definitions.getLatest()).resolves.toMatchObject({
+      version: expected,
+    })
+    await expect(database.records.getById(id)).resolves.toMatchObject({
+      values: { name: '店A', genre: 'curry' },
+    })
+
+    // A stale expected version conflicts and applies no rewrites.
+    await expect(
+      database.definitions.saveWithRewrites(
+        expected + 99,
+        document,
+        [{ id, values: { name: '店B' } }],
+        'test',
+      ),
+    ).resolves.toBeNull()
+    await expect(database.records.getById(id)).resolves.toMatchObject({
+      values: { name: '店A', genre: 'curry' },
+    })
+
+    // Normal path: definition and rewrites reflect together.
+    await expect(
+      database.definitions.saveWithRewrites(
+        expected,
+        document,
+        [{ id, values: { name: '店A' } }],
+        'test',
+      ),
+    ).resolves.toBe(expected + 1)
+    await expect(database.definitions.getLatest()).resolves.toMatchObject({
+      version: expected + 1,
+    })
+    await expect(database.records.getById(id)).resolves.toMatchObject({
+      values: { name: '店A' },
+    })
+  })
+
   it('creates, updates, transitions and lists records in JSONB', async () => {
     const id = `test-${Date.now()}`
     const created = await database.records.create({
