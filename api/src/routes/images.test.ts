@@ -20,7 +20,11 @@ function createTestApp() {
   const deps: AppDependencies = {
     checkDatabase: async () => {},
     checkStorage: async () => {},
-    definitions: { getLatest: async () => null, save: async () => null },
+    definitions: {
+      getLatest: async () => null,
+      save: async () => null,
+      saveWithRewrites: async () => null,
+    },
     records: {
       create: async () => { throw new Error('not used') },
       getById: async () => null,

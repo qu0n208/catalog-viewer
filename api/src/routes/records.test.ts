@@ -118,6 +118,13 @@ function createTestApp() {
       currentDocument = next
       return definitionVersion
     },
+    saveWithRewrites: async (expectedVersion, next, rewrites, actorId) => {
+      if (expectedVersion !== definitionVersion) return null
+      definitionVersion += 1
+      currentDocument = next
+      await records.rewriteValues(rewrites, actorId)
+      return definitionVersion
+    },
   }
   const stored = new Map<string, StoredRecord>()
   const history = new Map<string, RecordHistoryEntry[]>()

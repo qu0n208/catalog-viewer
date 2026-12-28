@@ -22,6 +22,9 @@ function createMemoryRepository(): DefinitionRepository & { stored: StoredDefini
       stored.push({ version, document })
       return version
     },
+    async saveWithRewrites(expectedVersion, document) {
+      return this.save(expectedVersion, document, 'test')
+    },
   }
 }
 

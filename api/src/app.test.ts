@@ -9,6 +9,7 @@ const okDeps = {
   definitions: {
     getLatest: async () => null,
     save: async () => null,
+    saveWithRewrites: async () => null,
   },
   records: {
     create: async () => { throw new Error('not used') },

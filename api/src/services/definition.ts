@@ -64,12 +64,18 @@ export async function saveDefinition(
       warnings: plan.warnings,
     }
   }
-  const version = await deps.definitions.save(expectedVersion, normalized, actor.id)
+  // The definition version and the value rewrites commit in one
+  // transaction, so a failure cannot leave them inconsistent.
+  const version = await deps.definitions.saveWithRewrites(
+    expectedVersion,
+    normalized,
+    plan.rewrites,
+    actor.id,
+  )
   if (version === null) {
     const latest = await deps.definitions.getLatest()
     return { kind: 'conflict', currentVersion: latest?.version ?? 0 }
   }
-  await deps.records.rewriteValues(plan.rewrites, actor.id)
   return { kind: 'saved', version, document: normalized }
 }
 
