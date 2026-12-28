@@ -111,6 +111,8 @@ function createTestApp() {
   let definitionVersion = 1
   let currentDocument = document
   const definitions: DefinitionRepository = {
+    listVersions: async () => [],
+    getVersion: async () => null,
     getLatest: async () => ({ version: definitionVersion, document: currentDocument }),
     save: async (expectedVersion, next) => {
       if (expectedVersion !== definitionVersion) return null

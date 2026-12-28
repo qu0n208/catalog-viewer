@@ -72,6 +72,8 @@ function createTestApp(options: { initialAdminEmail?: string } = {}) {
     checkDatabase: async () => {},
     checkStorage: async () => {},
     definitions: {
+      listVersions: async () => [],
+      getVersion: async () => null,
       getLatest: async () => ({ version: 1, document }),
       save: async (_expected, next) => {
         document = next

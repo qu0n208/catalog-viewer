@@ -7,6 +7,8 @@ const okDeps = {
   checkDatabase: async () => {},
   checkStorage: async () => {},
   definitions: {
+    listVersions: async () => [],
+    getVersion: async () => null,
     getLatest: async () => null,
     save: async () => null,
     saveWithRewrites: async () => null,

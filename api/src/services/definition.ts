@@ -1,4 +1,8 @@
-import type { DefinitionRepository, StoredDefinition } from '../db/definitions.js'
+import type {
+  DefinitionRepository,
+  DefinitionVersionSummary,
+  StoredDefinition,
+} from '../db/definitions.js'
 import type { RecordRepository } from '../db/records.js'
 import {
   planDefinitionChange,
@@ -33,6 +37,61 @@ export async function getDefinition(
 ): Promise<StoredDefinition> {
   const latest = await deps.definitions.getLatest()
   return latest ?? { version: 0, document: defaultDefinitionDocument() }
+}
+
+export type AdminDefinitionResult<T> =
+  | { kind: 'ok'; value: T }
+  | { kind: 'unauthenticated' }
+  | { kind: 'forbidden' }
+
+function requireAdminActor(actor: Actor | null): 'unauthenticated' | 'forbidden' | null {
+  if (!actor) return 'unauthenticated'
+  if (!requireAdmin(actor)) return 'forbidden'
+  return null
+}
+
+/**
+ * Export payload (FR-DEF-05). The definition document holds no secrets
+ * or IdP settings by construction (those live in environment
+ * variables), so the whole document can be carried to another
+ * environment and imported there for the same display.
+ */
+export async function exportDefinition(
+  deps: DefinitionDependencies,
+  actor: Actor | null,
+): Promise<AdminDefinitionResult<StoredDefinition>> {
+  const denied = requireAdminActor(actor)
+  if (denied) return { kind: denied }
+  return { kind: 'ok', value: await getDefinition(deps) }
+}
+
+/** Definition history, newest first (FR-DEF-06). */
+export async function listDefinitionHistory(
+  deps: DefinitionDependencies,
+  actor: Actor | null,
+): Promise<AdminDefinitionResult<DefinitionVersionSummary[]>> {
+  const denied = requireAdminActor(actor)
+  if (denied) return { kind: denied }
+  return { kind: 'ok', value: await deps.definitions.listVersions(100) }
+}
+
+/**
+ * Re-applies a past version as a new version (FR-DEF-08). Goes through
+ * the same change planning as a normal save, so data-losing restores
+ * need warning confirmation and prohibited ones are rejected.
+ */
+export async function restoreDefinitionVersion(
+  deps: DefinitionDependencies,
+  actor: Actor | null,
+  version: number,
+  expectedVersion: number,
+  confirmWarnings = false,
+): Promise<SaveDefinitionResult | { kind: 'notFound' }> {
+  const denied = requireAdminActor(actor)
+  if (denied) return { kind: denied }
+  const past = await deps.definitions.getVersion(version)
+  if (!past) return { kind: 'notFound' }
+  return saveDefinition(deps, actor, expectedVersion, past.document, confirmWarnings)
 }
 
 export async function saveDefinition(

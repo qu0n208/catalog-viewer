@@ -134,7 +134,19 @@
       "radar": "レーダー",
       "bar": "棒グラフ",
       "pie": "円グラフ"
-    }
+    },
+    "exportImport": "エクスポート／インポート",
+    "export": "定義をエクスポート",
+    "import": "定義をインポート",
+    "importConfirm": "インポートした定義を新しい版として保存します。続行しますか。",
+    "imported": "定義をインポートしました。",
+    "importInvalid": "インポートファイルの形式が正しくありません。",
+    "history": "定義履歴",
+    "historyEmpty": "まだ保存された版がありません。",
+    "restore": "この版に戻す",
+    "restoreConfirm": "版 {{version}} の定義を新しい版として再適用します。続行しますか。",
+    "restored": "過去の定義を新しい版として復旧しました。",
+    "historyVersion": "版 {{version}}（{{createdBy}} / {{createdAt}}）"
   },
   "records": {
     "title": "レコード",

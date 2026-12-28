@@ -134,7 +134,19 @@
       "radar": "Radar",
       "bar": "Bar",
       "pie": "Pie"
-    }
+    },
+    "exportImport": "Export / import",
+    "export": "Export definition",
+    "import": "Import definition",
+    "importConfirm": "Save the imported definition as a new version. Continue?",
+    "imported": "Definition imported.",
+    "importInvalid": "The import file format is invalid.",
+    "history": "Definition history",
+    "historyEmpty": "No saved versions yet.",
+    "restore": "Restore this version",
+    "restoreConfirm": "Re-apply version {{version}} as a new version. Continue?",
+    "restored": "Past definition restored as a new version.",
+    "historyVersion": "Version {{version}} ({{createdBy}} / {{createdAt}})"
   },
   "records": {
     "title": "Records",
