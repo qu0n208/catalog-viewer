@@ -5,6 +5,7 @@ import { useToast } from '@/components/toast-context'
 import { Button } from '@/components/ui/button'
 import { useDefinition, useSaveDefinition } from '@/features/definition/api'
 import { DefinitionForm } from '@/features/definition/definition-form'
+import { DefinitionTransfer } from '@/features/definition/definition-transfer'
 import { ApiError } from '@/lib/api'
 
 function DefinitionPage() {
@@ -94,6 +95,7 @@ function DefinitionPage() {
                 }
               }}
             />
+            <DefinitionTransfer currentVersion={data.version} />
           </>
         )}
       </QueryState>

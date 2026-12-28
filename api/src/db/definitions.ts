@@ -11,8 +11,17 @@ export interface StoredDefinition {
   document: DefinitionDocument
 }
 
+export interface DefinitionVersionSummary {
+  version: number
+  createdBy: string
+  createdAt: string
+}
+
 export interface DefinitionRepository {
   getLatest(): Promise<StoredDefinition | null>
+  /** Past versions, newest first, for history listing (FR-DEF-06). */
+  listVersions(limit: number): Promise<DefinitionVersionSummary[]>
+  getVersion(version: number): Promise<StoredDefinition | null>
   /**
    * Inserts `document` as version `expectedVersion + 1` only when the
    * current latest version still equals `expectedVersion`. Returns the
@@ -59,6 +68,29 @@ export function createDefinitionRepository(pool: Pool): DefinitionRepository {
     async getLatest() {
       const result = await pool.query(
         'SELECT version, document FROM metadata_definitions ORDER BY version DESC LIMIT 1',
+      )
+      const row = result.rows[0] as StoredDefinition | undefined
+      return row ?? null
+    },
+    async listVersions(limit) {
+      const result = await pool.query(
+        `SELECT version, created_by AS "createdBy",
+                created_at AS "createdAt"
+         FROM metadata_definitions ORDER BY version DESC LIMIT $1`,
+        [limit],
+      )
+      return (result.rows as { version: number; createdBy: string; createdAt: Date }[]).map(
+        (row) => ({
+          version: row.version,
+          createdBy: row.createdBy,
+          createdAt: new Date(row.createdAt).toISOString(),
+        }),
+      )
+    },
+    async getVersion(version) {
+      const result = await pool.query(
+        'SELECT version, document FROM metadata_definitions WHERE version = $1',
+        [version],
       )
       const row = result.rows[0] as StoredDefinition | undefined
       return row ?? null

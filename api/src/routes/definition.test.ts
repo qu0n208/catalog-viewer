@@ -15,6 +15,19 @@ function createMemoryRepository(): DefinitionRepository & { stored: StoredDefini
     async getLatest() {
       return stored.at(-1) ?? null
     },
+    async listVersions(limit) {
+      return stored
+        .slice(-limit)
+        .reverse()
+        .map((entry) => ({
+          version: entry.version,
+          createdBy: 'test',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }))
+    },
+    async getVersion(version) {
+      return stored.find((entry) => entry.version === version) ?? null
+    },
     async save(expectedVersion, document) {
       const current = stored.at(-1)?.version ?? 0
       if (current !== expectedVersion) return null
@@ -212,5 +225,102 @@ describe('definition routes', () => {
       body: JSON.stringify({ expectedVersion: 0, document: unknownRef }),
     })
     expect(unknownRes.status).toBe(400)
+  })
+
+  it('exports, imports into another environment, and excludes secrets', async () => {
+    const source = createTestApp(createMemoryRepository())
+    await source.request('/definition', {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 0, document: sampleDocument() }),
+    })
+    const exported = await source.request('/definition/export', { headers: adminHeaders })
+    expect(exported.status).toBe(200)
+    const payload = (await exported.json()) as StoredDefinition
+    expect(payload.document.site.name).toBe('サンプル')
+    expect(JSON.stringify(payload)).not.toMatch(/secret|password|oidc|clientId/i)
+
+    const target = createTestApp(createMemoryRepository())
+    const imported = await target.request('/definition/import', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 0, document: payload.document }),
+    })
+    expect(imported.status).toBe(200)
+    const got = await target.request('/definition', { headers: adminHeaders })
+    await expect(got.json()).resolves.toMatchObject({
+      version: 1,
+      document: { site: { name: 'サンプル' } },
+    })
+  })
+
+  it('rejects invalid import documents and stale expected versions', async () => {
+    const app = createTestApp(createMemoryRepository())
+    const invalid = await app.request('/definition/import', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 0, document: { schemaVersion: 1 } }),
+    })
+    expect(invalid.status).toBe(400)
+    await app.request('/definition', {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 0, document: sampleDocument() }),
+    })
+    const stale = await app.request('/definition/import', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 0, document: sampleDocument() }),
+    })
+    expect(stale.status).toBe(409)
+  })
+
+  it('lists history and restores a past version as a new version', async () => {
+    const app = createTestApp(createMemoryRepository())
+    await app.request('/definition', {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 0, document: sampleDocument() }),
+    })
+    const changed = sampleDocument()
+    changed.site.name = '変更後'
+    await app.request('/definition', {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 1, document: changed }),
+    })
+    const history = await app.request('/definition/history', { headers: adminHeaders })
+    expect(history.status).toBe(200)
+    await expect(history.json()).resolves.toMatchObject({
+      versions: [{ version: 2 }, { version: 1 }],
+    })
+    const restored = await app.request('/definition/history/1/restore', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 2 }),
+    })
+    expect(restored.status).toBe(200)
+    await expect(restored.json()).resolves.toMatchObject({
+      version: 3,
+      document: { site: { name: 'サンプル' } },
+    })
+    const missing = await app.request('/definition/history/99/restore', {
+      method: 'POST', headers: adminHeaders,
+      body: JSON.stringify({ expectedVersion: 3 }),
+    })
+    expect(missing.status).toBe(404)
+  })
+
+  it('requires administrator authentication for export, import, and history', async () => {
+    const app = createTestApp(createMemoryRepository())
+    for (const [path, init] of [
+      ['/definition/export', {}],
+      ['/definition/history', {}],
+      ['/definition/import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ expectedVersion: 0, document: sampleDocument() }),
+      }],
+      ['/definition/history/1/restore', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ expectedVersion: 0 }),
+      }],
+    ] as const) {
+      const res = await app.request(path, init)
+      expect(res.status).toBe(401)
+    }
   })
 })
