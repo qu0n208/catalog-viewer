@@ -13,6 +13,7 @@ based on muse_frontend_template v0.6.0
 - [API](api/README.md)（層規約・環境変数・OpenAPI正本の生成）
 - [参照構成スモーク確認手順](docs/reference-smoke.md)
 - [参照デプロイ手順](docs/reference-deployment.md)（実デプロイ実証は未実施）
+- [バックアップ取得・復旧確認手順](docs/backup-restore-check.md)
 - [ワイン産地サンプル](samples/wine-regions/README.md)（定義＋産地レコード、投入・表示確認手順）
 
 要件・設計文書の正本は本リポジトリ側です。ローカル側に複製がある場合は
