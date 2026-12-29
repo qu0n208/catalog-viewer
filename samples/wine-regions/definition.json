@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "site": {
+    "name": "ワイン産地サンプル",
+    "description": "世界各地のワイン産地の特色と代表銘柄を紹介するサンプルです。地図上の産地を選ぶと詳細が表示されます。",
+    "searchInflow": true
+  },
+  "operations": {
+    "backupFrequency": "weekly"
+  },
+  "permissions": {
+    "editorScope": "all"
+  },
+  "recordTypes": {
+    "parent": {
+      "label": "ワイン産地",
+      "fields": [
+        {
+          "id": "name",
+          "label": "産地名",
+          "type": "string",
+          "required": true,
+          "visibleToViewer": true,
+          "order": 0,
+          "maxLength": 100
+        },
+        {
+          "id": "country",
+          "label": "国",
+          "type": "string",
+          "required": true,
+          "visibleToViewer": true,
+          "order": 1,
+          "maxLength": 100
+        },
+        {
+          "id": "location",
+          "label": "代表点",
+          "type": "location",
+          "required": true,
+          "visibleToViewer": true,
+          "order": 2
+        },
+        {
+          "id": "characteristics",
+          "label": "特色",
+          "type": "string",
+          "required": true,
+          "visibleToViewer": true,
+          "order": 3,
+          "maxLength": 2000
+        },
+        {
+          "id": "representativeWines",
+          "label": "代表銘柄・代表的なワイン",
+          "type": "string",
+          "required": false,
+          "visibleToViewer": true,
+          "order": 4,
+          "maxLength": 1000
+        },
+        {
+          "id": "mainGrapes",
+          "label": "主なブドウ品種",
+          "type": "tags",
+          "required": false,
+          "visibleToViewer": true,
+          "order": 5
+        }
+      ]
+    }
+  },
+  "display": {
+    "list": {
+      "format": "map",
+      "fields": [
+        "name",
+        "country"
+      ]
+    },
+    "detail": {
+      "fields": [
+        "name",
+        "country",
+        "characteristics",
+        "representativeWines",
+        "mainGrapes"
+      ],
+      "graph": "none"
+    },
+    "searchFields": [
+      "name",
+      "country",
+      "characteristics"
+    ],
+    "filterFields": [
+      "country"
+    ],
+    "sortFields": [
+      "name"
+    ]
+  }
+}
