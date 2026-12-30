@@ -144,3 +144,39 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+  compose-smoke:
+    # Build the Compose images and start every service so Dockerfile or
+    # Compose breakage (for example a runtime file missing from the web
+    # image) fails on the PR instead of at manual verification time.
+    # This proves the reference configuration starts and serves; it does
+    # not prove browser access from a developer machine, which remains
+    # a manual check (docs/reference-smoke.md).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Dummy CI-only values for the disposable Compose stack.
+      POSTGRES_PASSWORD: catalog-ci-only
+      S3_ACCESS_KEY_ID: catalog-ci-only
+      S3_SECRET_ACCESS_KEY: catalog-ci-only
+      DEV_ADMIN_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Build and start the Compose stack
+        run: docker compose up --build -d --wait --wait-timeout 300
+      - name: Health check
+        run: curl -fsS http://127.0.0.1:3000/health
+      - name: Seed the wine-region sample
+        run: node scripts/seed-wine-sample.mjs
+      - name: Viewer responds with the seeded records
+        run: curl -fsS http://127.0.0.1:5173/ | grep -q 'ボルドー'
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail=200
+      - name: Stop the Compose stack
+        if: always()
+        run: docker compose down -v
