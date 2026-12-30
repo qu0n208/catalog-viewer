@@ -57,6 +57,11 @@ jobs:
           node-version-file: .nvmrc
           # No dependency cache: a poisoned cache must not be able to
           # substitute packages between runs.
+      - name: Validate pull request body
+        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/check-operational-docs.mjs --pr-body
       - name: Install (lockfile only, no lifecycle scripts)
         run: npm ci --ignore-scripts
       - name: Secretlint (fail-closed secret scan)
