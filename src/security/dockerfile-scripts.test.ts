@@ -8,7 +8,7 @@ function localImports(file: string, seen = new Set<string>()): Set<string> {
   seen.add(file)
   const source = readFileSync(file, 'utf8')
   for (const match of source.matchAll(/from\s+'(\.\/[^']+\.mjs)'/g)) {
-    localImports(`scripts/${match[1].slice(2)}`, seen)
+    if (match[1]) localImports(`scripts/${match[1].slice(2)}`, seen)
   }
   return seen
 }
