@@ -26,10 +26,17 @@
 ```sh
 mkdir -p backup-check
 docker compose exec -T db pg_dump -U catalog -d catalog -Fc > backup-check/db.dump
+docker compose stop storage
+rm -rf backup-check/storage-data
 docker compose cp storage:/data backup-check/storage-data
 ls -lh backup-check/db.dump
 ```
 
+- SeaweedFS の `/data` には master の状態（TopologyId を含む）・
+  filer メタデータ・volume データが同居し、互いに整合が必要です。
+  稼働中に複製すると不整合な組になるため、**storage を停止してから**
+  複製します。複製後はこのまま §2 へ進みます（再開する場合は
+  `docker compose start storage`）。
 - `db.dump` が0バイトでないこと、`backup-check/storage-data` 配下に
   ファイルがあることを確認します。
 - `backup-check/` は `.gitignore` 対象であり、リポジトリへ
@@ -39,18 +46,26 @@ ls -lh backup-check/db.dump
 
 ```sh
 docker compose down -v
-docker compose up -d db storage
+docker compose up --no-start db storage
+docker compose cp backup-check/storage-data/. storage:/data/
+docker compose up -d db
 docker compose ps
 ```
 
-`db` と `storage` が `healthy` になるまで待ちます。次に復元します。
+`db` が `healthy` になるまで待ちます。次に復元して全体を起動します。
 
 ```sh
 docker compose exec -T db pg_restore -U catalog -d catalog --no-owner < backup-check/db.dump
-docker compose cp backup-check/storage-data/. storage:/data/
 docker compose up -d
 curl http://127.0.0.1:3000/health
 ```
+
+- **storage は、バックアップを戻し終えるまで一度も起動しないこと。**
+  空のボリュームで先に起動すると新しい TopologyId が生成・保存され、
+  その上へ旧データを上書きすると新旧の状態が混ざって
+  `Split-brain detected!` で起動に失敗します。
+  `up --no-start` はコンテナとボリュームだけを作成し、起動しません。
+  この状態で `docker compose cp` により空の `/data` へ戻します。
 
 - ヘルスチェックが `{"status":"ok",...}` を返すこと。
 - `.env` の `POSTGRES_PASSWORD` と S3 キーは取得時と同じ値を使うこと
@@ -84,4 +99,5 @@ curl http://127.0.0.1:3000/health
 | `docker: command not found` | devcontainer 内で実行していないか。ホスト／WSL 側で実行する |
 | `pg_restore` で既存オブジェクトのエラー | API を起動する前（空のDB）に復元しているか。`docker compose down -v` からやり直す |
 | ヘルスチェックが `storage` で失敗 | `.env` の S3 キーが取得時と一致しているか |
+| storage が `Split-brain detected!` で終了する | 空ボリュームで storage を先に起動していないか。混ざった状態は直さず、`docker compose down -v` から §2 をやり直す（バックアップ自体は無事） |
 | 画像が表示されない | `backup-check/storage-data` の複製・戻しが完了しているか、バケット名（`S3_BUCKET`）が取得時と一致しているか |
