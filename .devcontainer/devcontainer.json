@@ -1,13 +1,13 @@
 {
-  "name": "frontend-app-template",
+  "name": "catalog-viewer",
   "build": {
     "dockerfile": "Dockerfile"
   },
-  "workspaceFolder": "/workspaces/frontend-app-template",
+  "workspaceFolder": "/workspaces/catalog-viewer",
   // Only the workspace directory is mounted from the host. Do not add
   // mounts for the Docker socket, SSH keys/agent, or cloud credentials:
   // anything mounted here is reachable by code running in the container.
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/frontend-app-template,type=bind,consistency=cached",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/catalog-viewer,type=bind,consistency=cached",
   "remoteUser": "node",
   "containerUser": "node",
   "init": true,
