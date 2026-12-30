@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { z } from 'zod'
 
 import { apiFetch } from '@/lib/api'
 import { env } from '@/lib/env'
@@ -13,10 +14,17 @@ export const definitionKeys = {
   all: ['definition'] as const,
 }
 
+const devAdminHeaders = () =>
+  env.VITE_DEV_ADMIN_ENABLED ? { 'X-Dev-Admin': '1' } : undefined
+
 export function useDefinition() {
   return useQuery({
     queryKey: definitionKeys.all,
-    queryFn: ({ signal }) => apiFetch('/definition', definitionResponseSchema, { signal }),
+    queryFn: ({ signal }) =>
+      apiFetch('/definition', definitionResponseSchema, {
+        signal,
+        headers: devAdminHeaders(),
+      }),
   })
 }
 
@@ -30,7 +38,7 @@ export function useSaveDefinition() {
     }) =>
       apiFetch('/definition', definitionResponseSchema, {
         method: 'PUT',
-        headers: env.VITE_DEV_ADMIN_ENABLED ? { 'X-Dev-Admin': '1' } : undefined,
+        headers: devAdminHeaders(),
         body: JSON.stringify(input),
       }),
     onSuccess: (saved: DefinitionResponse) => {
@@ -38,11 +46,6 @@ export function useSaveDefinition() {
     },
   })
 }
-
-import { z } from 'zod'
-
-const devAdminHeaders = () =>
-  env.VITE_DEV_ADMIN_ENABLED ? { 'X-Dev-Admin': '1' } : undefined
 
 export function useExportDefinition() {
   return useMutation({
