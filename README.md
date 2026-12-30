@@ -32,7 +32,7 @@ APIはTypeScript + Hono、閲覧側SSR・管理画面SPA、API契約は
 | 作業 | 実行場所 | 必要なもの |
 |---|---|---|
 | フロントエンド開発・テスト | 開発コンテナー内、またはホスト／WSL | Node.js 26.15.1（`.nvmrc`）と npm 11.10 以上 |
-| API・DB・ストレージを含む参照構成の起動 | **ホスト／WSL側のターミナル** | Docker Desktop（WSL2連携有効）等のDocker Compose |
+| API・DB・ストレージを含む参照構成の起動 | **ホスト／WSL側のターミナル** | Docker Compose（WSL内Docker、またはDocker DesktopのWSL2連携） |
 | `git push` | ホスト／WSL側のターミナル | Node.js（pre-pushのsecretlint実行用） |
 
 開発コンテナー内には、意図的に `docker` も `curl` も入れていません
@@ -111,9 +111,21 @@ npm run test:e2e
 
 開発コンテナーの中ではなく、**ホスト／WSL側のターミナル**で、
 リポジトリのルートから実行してください。開発コンテナー内には
-`docker` も `curl` もありません。WSLで `docker: command not found` に
-なる場合は、Docker DesktopのWSL integrationがそのディストリビューションで
-有効か確認してください。
+`docker` も `curl` もありません。DockerはWSL内にインストールしたもの、
+またはDocker DesktopのWSL2連携のどちらでも構いません（Docker Desktopは
+必須ではありません）。WSLで `docker: command not found` になる場合は、
+WSL内Dockerのインストール状態、またはDocker Desktop利用時はWSL
+integrationがそのディストリビューションで有効かを確認してください。
+
+ポートの割り当ては、開発サーバー（devcontainer内 `npm run dev`）が5173、
+Compose画面が4173、APIが3000です。VS Codeのdevcontainer接続ウィンドウの
+ポート転送5173はdevcontainer内の開発サーバー向けであり、Compose画面では
+ありません。Compose画面はWindowsブラウザで `http://127.0.0.1:4173/` を
+開きます。開けない場合は、WSL側で `curl http://127.0.0.1:4173/` と
+`docker compose ps` のPORTS表示を確認し、次にWSLのネットワーク方式と
+VS Codeのポート転送の占有を確認してください。`address already in use` や
+web起動中なのにPORTSが空の場合は、同じポートを転送・占有している
+VS Codeウィンドウ側の転送を止めてから `docker compose up -d` し直します。
 
 ### 手順
 
@@ -131,7 +143,7 @@ npm run test:e2e
    |---|---|
    | `POSTGRES_PASSWORD` | 必須。dbコンテナーの初期パスワード。ローカル確認用に任意の文字列でよい |
    | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | 必須。ローカル確認用に任意の文字列でよい |
-   | `DEV_ADMIN_ENABLED` | 管理画面で定義保存・レコード作成を試す場合は `true`。本番・公開環境では必ず `false` |
+   | `DEV_ADMIN_ENABLED` | 管理画面で定義保存・レコード作成を試す場合は `true`。画面側の有効化もこの値から決まるため、`.env` で設定するのはこの変数だけです。変更後は `docker compose up --build` でwebイメージの再ビルドが必要です。本番・公開環境では必ず `false` |
 
 2. 起動します。初回はイメージ取得とビルドに時間がかかります。
    ログに `api listening` と `web listening` が出て、db・storage・apiが
@@ -154,10 +166,10 @@ npm run test:e2e
 
 4. ブラウザで動作を確認します。
 
-   - `http://127.0.0.1:5173/admin/definition` で親タイプに必須の
+   - `http://127.0.0.1:4173/admin/definition` で親タイプに必須の
      文字列項目を1つ作って定義を保存する
-   - `http://127.0.0.1:5173/admin/records` でレコードを作成して公開する
-   - `http://127.0.0.1:5173/` に公開レコードが表示され、詳細へ遷移できる
+   - `http://127.0.0.1:4173/admin/records` でレコードを作成して公開する
+   - `http://127.0.0.1:4173/` に公開レコードが表示され、詳細へ遷移できる
 
    詳細な確認項目と記録欄は
    [参照構成スモーク確認手順](docs/reference-smoke.md) を参照してください。
@@ -171,7 +183,7 @@ npm run test:e2e
    DB・ストレージのデータも消す場合だけ `docker compose down -v` を
    使ってください。ボリュームごと削除され、保存した定義・レコードは戻りません。
 
-フロントは `http://127.0.0.1:5173`、APIは `http://127.0.0.1:3000`、
+フロントは `http://127.0.0.1:4173`、APIは `http://127.0.0.1:3000`、
 S3互換ストレージは `http://127.0.0.1:8333` で待ち受けます。
 公開ポートはいずれもループバックのみです。環境変数の詳細は
 [API](api/README.md) を参照してください。

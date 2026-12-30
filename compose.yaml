@@ -14,7 +14,7 @@ services:
       # it from the request Host. Set it behind a public domain.
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
     ports:
-      - "127.0.0.1:5173:4173"
+      - "127.0.0.1:4173:4173"
     depends_on:
       api:
         condition: service_healthy

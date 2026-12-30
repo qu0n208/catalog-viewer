@@ -17,4 +17,4 @@ RUN npm install -g npm@11.21.3 --ignore-scripts \
 
 # Work as the non-root user; the host workspace is the only mount.
 USER node
-WORKDIR /workspaces/frontend-app-template
+WORKDIR /workspaces/catalog-viewer
