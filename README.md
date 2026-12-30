@@ -81,6 +81,7 @@ pushする側（ホストやWSL）にNode.js（`.nvmrc` のバージョン）が
 - `npm run test:coverage` — カバレッジ付きテスト実行（閾値は当面50%）
 - `npm run secretlint` — 秘密情報スキャン（pre-pushとCIでも実行）
 - `npm run check:i18n` — ロケールカタログのキー欠落チェック（CIではテストでも検証）
+- `npm run check:operational-docs` — PRテンプレート、手順書構成、環境境界表、通常更新点検、固定ポート割当てのチェック（CIではテストでも検証）
 - `npm run test:e2e` — E2Eテスト（Playwright、本番ビルドをプレビュー配信して検証）
 - `npm run test:e2e:real` — serve-web＋実API＋実PostgreSQLのE2E（要 `DATABASE_URL`、DB名に test を含むテスト用DBのみ。CIではPRごとに実行）
 - `npm run build:api` — API（`api/`）を `dist-api/` へコンパイル

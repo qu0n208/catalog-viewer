@@ -24,6 +24,7 @@ AIエージェント・人間共通の作業指針、ガードレール、完了
 | 秘密情報スキャン | `npm run secretlint` |
 | i18nカタログ欠落チェック | `npm run check:i18n` |
 | エージェント／IDE設定パス検査 | `npm run check:agent-config` |
+| 運用文書・境界表・ポート割当て検査 | `npm run check:operational-docs` |
 | E2Eテスト | `npm run test:e2e`（Playwright。初回は `npm run test:e2e:install`） |
 | 実DB E2E | `npm run test:e2e:real`（要 `DATABASE_URL`、テスト用DB） |
 | 開発サーバー | `npm run dev` |
