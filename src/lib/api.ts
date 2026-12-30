@@ -4,10 +4,13 @@ import { env } from './env'
 
 export class ApiError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  /** Parsed error body, for callers that need structured details. */
+  readonly body: unknown
+  constructor(status: number, message: string, body?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.body = body
   }
 }
 
@@ -45,8 +48,9 @@ export async function apiFetch<T>(
   })
   if (!response.ok) {
     let message = `Request failed: ${response.status}`
+    let body: unknown
     try {
-      const body: unknown = await response.json()
+      body = await response.json()
       if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
         message = body.message
       }
@@ -54,7 +58,7 @@ export async function apiFetch<T>(
       // Non-JSON error body: keep the generic message.
     }
     if (response.status === 401) onUnauthorized?.()
-    throw new ApiError(response.status, message)
+    throw new ApiError(response.status, message, body)
   }
   const text = await response.text()
   const data: unknown = text ? JSON.parse(text) : undefined

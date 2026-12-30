@@ -4,21 +4,19 @@
 > receive no backports, and fixes ship in the next release. Please report
 > vulnerabilities privately via GitHub Private Vulnerability Reporting
 > (Security tab → Report a vulnerability), never in a public issue. This
-> policy covers this template repository itself; projects generated from
-> it need their own policy and settings, and fixes here do not propagate
-> to them automatically.
+> policy covers the catalog-viewer application and this repository.
 
 本書は日本語を正とします。
 
 ## 対象範囲
 
-本ポリシーは、このテンプレートリポジトリ本体を対象とします。
+本ポリシーは、catalog-viewer アプリケーションと本リポジトリを対象とします。
 
-テンプレートから生成したプロジェクトは別リポジトリであり、本ポリシーの
-対象外です。生成先では、各自のセキュリティポリシーを定め、必須チェック、
-Dependabot、Private Vulnerability Reporting などのリポジトリ設定を
-適用してください（[README の「リポジトリ設定（手動確認）」](README.md)
-を参照）。テンプレート側の修正は生成先へ自動的には伝播しません。
+本リポジトリは基盤テンプレート（`muse_frontend_template`）から生成され、
+テンプレート側の修正は同期PRで取り込みます。必須チェック、Dependabot、
+Private Vulnerability Reporting などのリポジトリ設定は本リポジトリ側で
+維持してください（[README の「リポジトリ設定（手動確認）」](README.md)
+を参照）。
 
 ## サポート対象バージョン
 
@@ -68,8 +66,8 @@ API キー等の秘密情報がこのリポジトリに混入しているのを�
 - GitHub Actions はコミット SHA で固定し、トークン権限を最小化。
 - 開発コンテナーはワークスペースのみをマウントする least privilege 構成。
 
-生成先プロジェクトでも、依存関係・開発コンテナーのベースイメージ・
-GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダー一覧を
+依存関係・開発コンテナーのベースイメージ・GitHub Actions の
+ピン留めを最新に保ち、README の本番用ヘッダー一覧を本番配信に
 適用してください。
 
 ## 開発環境の注意
@@ -91,23 +89,27 @@ GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダ�
   不審な内容が含まれている事例（AI エージェント設定汚染）が
   報告されています。身に覚えのない設定ファイルが追加された
   変更は、通常のコード変更と同じ粒度でレビューしてください。
-- テンプレートから生成したプロジェクトでも、上記をそのまま
-  適用してください。生成先でエージェント／IDE 設定を追加する
-  場合は、フックや自動実行の有無を PR で明示してください。
+- エージェント／IDE 設定を追加する場合は、フックや自動実行の
+  有無を PR で明示してください。
 - 不審なエージェント／IDE 設定パス（`.claude/`、`.gemini/`、
-  `.cursor/`、`.continue/`、`.aider*`、`.github/` 配下の
-  ローダースクリプト、`.vscode/tasks.json` 等の自動実行設定、
-  既存 `pre-push` 以外の `.githooks/`）の存在は、
+  `.cursor/`、`.continue/`、`.codex/`、`.windsurf/`、`CLAUDE.md`、
+  `GEMINI.md`、`.cursorrules`、`.mcp.json`、`.aider*`、`.github/`
+  配下のローダースクリプト、`.github/muse-instructions.md`、
+  `.github/instructions/`、`.github/actions/`、`.vscode/` 配下の
+  自動実行設定、`.githooks/`）の存在は、大文字小文字違いも含めて
   `scripts/check-agent-config.mjs` が検知し、CI 必須チェック
   `build`（テスト経由）と `npm run check:agent-config` で
   失敗します。正当な設定を追加する例外手順は、対象ファイルと
   同じ PR で `scripts/agent-config-allowlist.json` に対象パスと
   理由を追加し、PR 概要でフック・自動実行・外部送信の有無を
-  明示することです。許可リストの差分自体がレビュー対象に
-  なります。また、`AGENTS.md`、`.github/workflows/`、
-  `.devcontainer/` 等の正当に存在するファイルの変更は、
-  PR 差分への警告（`::warning`）でレビュー確認を促します
-  （ワークフロー反映後）。
+  明示することです。既存の `.vscode/extensions.json` と
+  `.githooks/pre-push` もこの許可リスト例外で通しており、理由の
+  ないエントリやワイルドカード等の不正なパスはチェック自体が
+  失敗します。許可リストの差分自体がレビュー対象になります。
+  また、`AGENTS.md`、`.github/workflows/`、`.devcontainer/` 等の
+  正当に存在するファイルの変更は、PR 差分への警告（`::warning`）
+  でレビュー確認を促します。警告対象と存在検知対象の同期は
+  テストで担保します。
 
 ## 脆弱性診断の定期確認
 
@@ -115,7 +117,7 @@ GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダ�
 
 | 診断 | 頻度 | 対象 | 失敗時の見え方 |
 |---|---|---|---|
-| Dependabot | 週次（月曜）＋セキュリティ更新は随時 | npm・Docker・GitHub Actions | 更新PR／Securityタブのアラート |
+| Dependabot | 週次（月曜）＋セキュリティ更新は随時 | npm・Docker（開発コンテナー／アプリイメージ）・Docker Compose・GitHub Actions | 更新PR／Securityタブのアラート |
 | CI（`npm audit --audit-level=high` 含む） | PR・push・週次（月曜 03:17 UTC） | 依存パッケージ | 必須チェック `build` の失敗 |
 | OSV-Scanner（`.github/workflows/security-scan.yml`） | 週次（月曜 03:47 UTC） | `package-lock.json`（OSVデータベース） | ワークフロー失敗＋SecurityタブのSARIFアラート |
 | Trivy（同上） | 週次（月曜 03:47 UTC） | 開発コンテナーイメージ（Debianパッケージ含む） | ワークフロー失敗＋SecurityタブのSARIFアラート |
@@ -124,6 +126,22 @@ GitHub Actions のピン留めを最新に保ち、README の本番用ヘッダ�
 OSV-Scanner は Dependabot／`npm audit`（GitHub Advisory Database）と
 独立した第二の診断源です。Trivy は HIGH／CRITICAL かつ修正版がある
 脆弱性で失敗し、修正版がないものは Security タブに表示のみ残ります。
+
+### Trivy ベースライン（既知の赤の件数監視）
+
+開発コンテナーイメージ（`node:26.15.1-bookworm-slim`、digest固定）では、
+npm 同梱 `tar` 7.5.22 の HIGH 脆弱性 **22件**（CRITICAL 0件）が既知です。
+全件解消には上流が `tar` 8.0.2 以降を同梱する必要があり、現時点では
+上流対応待ちです。検知を例外ファイル等で止めて正常に見せる対応はせず、
+Security Scan は赤いまま、件数と内容の差分で新規を捉えます。
+
+- ベースライン: HIGH 22件 / CRITICAL 0件（対象は npm 同梱 `tar` 7.5.22）
+- 報告・対応の契機: 件数が22件と異なる、新規CVEが現れる、重大度が
+  上がる、修正版（`tar` 8.0.2 以降を同梱したイメージ）が公開される
+- 再評価: 2027-01-20、または上流修正の公開時のいずれか早い方
+- ベースラインと一致する失敗だけでは新規対応を起票しません。未確認
+  （スキャン結果を読めない等）は「変化なし」と扱わず、未確認として
+  報告します
 
 ### 気づく仕組み（通知）
 

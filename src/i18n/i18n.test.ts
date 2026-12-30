@@ -48,6 +48,29 @@ describe('createLocaleSwitcher', () => {
     expect(instance.changeLanguage).not.toHaveBeenCalledWith('en')
   })
 
+  it('returning before a catalog load finishes does not wait for it', async () => {
+    const instance = fakeInstance()
+    const enCatalog = deferred<{ default: Record<string, unknown> }>()
+    const switcher = createLocaleSwitcher(instance, {
+      ja: async () => ({ default: {} }),
+      en: () => enCatalog.promise,
+    })
+
+    // Switch to en (catalog never resolves yet), then straight back
+    // to ja. Both requests settle without the en load completing.
+    const toEn = switcher.setLocale('en')
+    const toJa = switcher.setLocale('ja')
+    await Promise.all([toEn, toJa])
+
+    expect(instance.language).toBe('ja')
+    expect(instance.changeLanguage).not.toHaveBeenCalledWith('en')
+
+    // The late en load must not overwrite the newer switch either.
+    enCatalog.resolve({ default: {} })
+    await Promise.resolve()
+    expect(instance.language).toBe('ja')
+  })
+
   it('the latest switch wins when loads finish out of order', async () => {
     const instance = fakeInstance()
     const jaCatalog = deferred<{ default: Record<string, unknown> }>()

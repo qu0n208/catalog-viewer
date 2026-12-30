@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-api
 dist-ssr
 *.local
 
@@ -43,3 +44,6 @@ coverage
 test-results/
 playwright-report/
 playwright/.cache/
+
+# Local backup restore check artifacts (DB dump / storage copy)
+backup-check/

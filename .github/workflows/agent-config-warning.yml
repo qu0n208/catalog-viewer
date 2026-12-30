@@ -6,7 +6,10 @@ name: Agent Config Warning
 # and the agent-config allowlist itself. Forbidden-path existence is
 # already failed by the required build check
 # (scripts/check-agent-config.mjs via tests); this job only prompts
-# a human review of changes. Shell only: the repository Actions
+# a human review of changes. The pattern list below must cover every
+# path the existence guard forbids plus the warning-only targets;
+# src/security/agent-config.test.ts asserts that coverage so the two
+# lists cannot drift apart. Shell only: the repository Actions
 # policy allows GitHub-created actions only.
 
 on:
@@ -41,8 +44,10 @@ jobs:
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
-              AGENTS.md|.github/workflows/*|.devcontainer/*|.claude/*|.gemini/*|.cursor/*|.continue/*|.aider*|.vscode/*|.githooks/*|scripts/agent-config-allowlist.json|scripts/check-agent-config.mjs)
-                echo "::warning file=$file::Agent/IDE-config related change: verify hooks, auto-execution, and external sending before merging (see SECURITY.md)."
+              AGENTS.md|.github/workflows/*|.devcontainer/*|scripts/agent-config-allowlist.json|scripts/check-agent-config.mjs|.claude/*|*/.claude/*|.gemini/*|*/.gemini/*|.cursor/*|*/.cursor/*|.continue/*|*/.continue/*|.codex/*|*/.codex/*|.windsurf/*|*/.windsurf/*|.aider*|*/.aider*|CLAUDE.md|*/CLAUDE.md|GEMINI.md|*/GEMINI.md|.cursorrules|*/.cursorrules|.mcp.json|*/.mcp.json|.github/*.js|.github/*.mjs|.github/*.cjs|.github/*.sh|.github/*.ps1|.github/muse-instructions.md|.github/instructions/*|.github/actions/*|.vscode/*|.githooks/*)
+                # Escape workflow-command property values (% first).
+                escaped="$(printf '%s' "$file" | sed -e 's/%/%25/g' -e 's/,/%2C/g' -e 's/:/%3A/g')"
+                echo "::warning file=$escaped::Agent/IDE-config related change: verify hooks, auto-execution, and external sending before merging (see SECURITY.md)."
                 echo "- \`$file\`" >> "$GITHUB_STEP_SUMMARY"
                 warned=1
                 ;;

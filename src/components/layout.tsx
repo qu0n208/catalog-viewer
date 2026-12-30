@@ -20,7 +20,9 @@ import { cn } from '@/lib/utils'
 const navItems = [
   { to: '/', labelKey: 'layout.home' },
   { to: '/about', labelKey: 'layout.about' },
-  { to: '/items', labelKey: 'layout.items' },
+  { to: '/admin/definition', labelKey: 'layout.definition' },
+  { to: '/admin/records', labelKey: 'layout.records' },
+  { to: '/admin/users', labelKey: 'layout.users' },
 ] as const
 
 // Language names are shown in their own language, not translated.
@@ -32,7 +34,7 @@ function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
   const locale = localeFromPathname(location.pathname)
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const [dark, setDark] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)

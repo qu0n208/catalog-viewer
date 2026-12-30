@@ -14,6 +14,13 @@ const envSchema = z.object({
       message: 'VITE_API_BASE_URL must be a same-origin path or an https:// URL',
     })
     .default('/api'),
+  // Sends the development-administrator header on definition saves.
+  // The API only honors it when its own DEV_ADMIN_ENABLED is set
+  // outside production; never enable either in a public deployment.
+  VITE_DEV_ADMIN_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 })
 
 const parsed = envSchema.safeParse(import.meta.env)
@@ -22,4 +29,6 @@ if (!parsed.success) {
   // surface the problem in the console for the operator.
   console.error('Invalid environment variables, falling back to defaults:', parsed.error.issues)
 }
-export const env = parsed.success ? parsed.data : { VITE_API_BASE_URL: '/api' }
+export const env = parsed.success
+  ? parsed.data
+  : { VITE_API_BASE_URL: '/api', VITE_DEV_ADMIN_ENABLED: false }

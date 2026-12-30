@@ -91,6 +91,14 @@ export default defineConfig({
       ...commonHeaders,
       'Content-Security-Policy': devCsp,
     },
+    // Same-origin API access for the admin screens; the API itself
+    // stays on its own port and enforces authorization server-side.
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:3000',
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+    },
   },
   preview: {
     host: '127.0.0.1',

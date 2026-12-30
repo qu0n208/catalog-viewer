@@ -16,7 +16,8 @@ AIエージェント・人間共通の作業指針、ガードレール、完了
 
 | 目的 | コマンド |
 |---|---|
-| 型チェック＋ビルド | `npm run build`（`tsc -b && vite build`） |
+| 型チェック＋ビルド | `npm run build`（`tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr`） |
+| SSRビルド | `npm run build:ssr` |
 | Lint | `npm run lint`（oxlint） |
 | テスト | `npm test`（Vitest） |
 | カバレッジ付きテスト | `npm run test:coverage` |
@@ -24,7 +25,11 @@ AIエージェント・人間共通の作業指針、ガードレール、完了
 | i18nカタログ欠落チェック | `npm run check:i18n` |
 | エージェント／IDE設定パス検査 | `npm run check:agent-config` |
 | E2Eテスト | `npm run test:e2e`（Playwright。初回は `npm run test:e2e:install`） |
+| 実DB E2E | `npm run test:e2e:real`（要 `DATABASE_URL`、テスト用DB） |
 | 開発サーバー | `npm run dev` |
+| APIコンパイル | `npm run build:api` |
+| OpenAPI正本の再生成 | `npm run generate:openapi` |
+| API起動 | `npm run start:api` |
 
 Formatter（Prettier）の設定ファイルはあるが、現時点で強制実行する
 スクリプトやCIチェックはない。導入する場合は別Issueで検討する。
@@ -103,8 +108,14 @@ Formatter（Prettier）の設定ファイルはあるが、現時点で強制実
   先行して出さない。
 - ワークフローファイル（`.github/workflows/`）の変更は自動連携では
   反映できないため、手動反映が必要な旨をPRに明記し、手順を添える。
-- テンプレートとして汎用に保ち、生成先アプリ固有の情報を
-  Issue・PR・ドキュメントに書かない。
+- 本リポジトリは実アプリ `catalog-viewer` であり、アプリ固有の
+  情報を Issue・PR・ドキュメントに書いてよい。ただし秘密情報・
+  接続情報・顧客固有情報は公開リポジトリに入れない。
+- 要件・設計文書の正本は本リポジトリ側（`docs/requirements.md`、
+  `docs/design/`）とし、ローカル側の複製と二重管理しない。
+- 配置ファイルは常に最新とし、文書間はバージョンで縛らず最新同士で
+  連携を取る。設計・実装で決まったことは上流文書（要件・設計）へ
+  反映する。決定の経緯・日付は本文に書かず、改訂履歴とGit履歴に任せる。
 
 ## 7. 最終責任の所在と本書の保守
 
